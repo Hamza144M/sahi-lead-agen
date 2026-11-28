@@ -1,0 +1,220 @@
+// Prisma schema for SAHI Lead Agent (PostgreSQL / Supabase)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // pooled connection (Supabase pgbouncer, port 6543)
+  directUrl = env("DIRECT_URL") // direct connection for migrations (port 5432)
+}
+
+// ---------- Auth.js ----------
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ---------- CRM ----------
+
+enum LeadStatus {
+  NEW
+  QUALIFIED
+  CONTACTED
+  REPLIED
+  MEETING
+  WON
+  LOST
+  DISQUALIFIED
+}
+
+model Lead {
+  id               String     @id @default(cuid())
+  // Google / directory data
+  placeId          String?    @unique
+  source           String     @default("google_places")
+  businessName     String
+  ownerName        String?
+  phone            String?
+  whatsapp         String?
+  email            String?
+  website          String?
+  address          String?
+  city             String?
+  googleRating     Float?
+  reviewCount      Int?
+  googleMapsUrl    String?
+  category         String?
+  searchKeyword    String?
+
+  // Facebook data
+  facebookUrl      String?
+  fbFollowers      Int?
+  fbLikes          Int?
+  fbMessenger      Boolean?
+  fbLastActiveAt   DateTime?
+  fbPostsPerMonth  Float?
+  fbLatestPosts    Json?      // [{ message, createdAt, url }]
+  fbCheckedAt      DateTime?
+
+  // Website signals (collected from the business's own public site)
+  websiteSignals   Json?      // { https, hasMetaPixel, hasGoogleAnalytics, mobileViewport, ... }
+
+  // Scores (0-100)
+  healthScore      Int?
+  facebookScore    Int?
+  marketingScore   Int?
+  websiteScore     Int?
+  growthScore      Int?
+  leadScore        Int?
+  aiSummary        String?    @db.Text
+  aiOpportunities  Json?      // string[]
+  scoredAt         DateTime?
+
+  // CRM fields
+  status           LeadStatus @default(NEW)
+  notes            String?    @db.Text
+  lastContactAt    DateTime?
+  followUpAt       DateTime?
+  repliedAt        DateTime?
+  meetingAt        DateTime?
+  wonAt            DateTime?
+  dealValue        Float?     // revenue in MYR when won
+
+  messages         OutreachMessage[]
+  logs             OutreachLog[]
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@index([city])
+  @@index([status])
+  @@index([leadScore])
+  @@unique([businessName, address])
+}
+
+enum MessageStatus {
+  DRAFT
+  APPROVED
+  SENT
+  REJECTED
+}
+
+enum Channel {
+  WHATSAPP
+  EMAIL
+  MESSENGER
+}
+
+model OutreachMessage {
+  id          String        @id @default(cuid())
+  leadId      String
+  lead        Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  channel     Channel       @default(WHATSAPP)
+  subject     String?
+  body        String        @db.Text
+  status      MessageStatus @default(DRAFT)
+  caseStudyIds String[]     @default([])
+  approvedBy  String?
+  approvedAt  DateTime?
+  sentAt      DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status])
+}
+
+model OutreachLog {
+  id        String   @id @default(cuid())
+  leadId    String
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  messageId String?
+  action    String   // drafted | edited | approved | rejected | sent | replied | meeting | won | lost | note
+  channel   Channel?
+  detail    String?  @db.Text
+  actor     String?
+  createdAt DateTime @default(now())
+
+  @@index([leadId])
+}
+
+// ---------- Knowledge base ----------
+
+enum DocType {
+  CLIENT_RESULT
+  FB_ADS_RESULT
+  CASE_STUDY
+  SCREENSHOT
+  TESTIMONIAL
+  CAMPAIGN_REPORT
+  OTHER
+}
+
+model KnowledgeDoc {
+  id          String   @id @default(cuid())
+  title       String
+  type        DocType
+  fileName    String?
+  mimeType    String?
+  content     String   @db.Text // extracted text, or AI description of an image
+  summary     String?  @db.Text // short AI summary used in prompts
+  tags        String[] @default([])
+  createdAt   DateTime @default(now())
+}
+
+// ---------- Discovery runs ----------
+
+model DiscoveryRun {
+  id         String   @id @default(cuid())
+  keyword    String
+  city       String
+  status     String   @default("running") // running | done | failed
+  found      Int      @default(0)
+  created    Int      @default(0)
+  updated    Int      @default(0)
+  error      String?  @db.Text
+  startedAt  DateTime @default(now())
+  finishedAt DateTime?
+}
