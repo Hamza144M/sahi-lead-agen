@@ -110,7 +110,7 @@ Both require `CRON_SECRET`. The free Hobby plan allows these daily jobs; if a ru
 
 This platform uses official APIs, open data and public websites only.
 
-- **OpenStreetMap** (default): open data from the Overpass API, used under the [ODbL licence](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors). The agent sends one query per search, pauses between nightly searches, and identifies itself, per the [Overpass usage policy](https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances). If the public server is busy, wait a minute, or set `OVERPASS_URL` to another instance.
+- **OpenStreetMap** (default): open data from the Overpass API, used under the [ODbL licence](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors). The agent sends one query per search, pauses between nightly searches, and identifies itself, per the [Overpass usage policy](https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances). The app tries several public Overpass servers in turn (some refuse requests from cloud hosts). If all are busy, wait a few minutes, or set `OVERPASS_URL` to put a preferred server first.
 
 - **Google Maps** (optional): data comes from the **Google Places API**, not by scraping Google Maps, which Google's terms prohibit. Each query returns at most 60 places, so the agent spreads searches across keywords and cities. Places data may be cached in line with Google's terms; re-run searches to refresh.
 - **Business websites**: the agent fetches at most 3 public pages per business (home + contact/about), identifies itself with a User-Agent, and only reads what is publicly published (emails, social links, owner name if stated).
