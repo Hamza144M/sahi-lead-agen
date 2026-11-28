@@ -42,7 +42,7 @@ You need free accounts on **GitHub**, **Supabase**, **Vercel** and **Google** (f
 1. Go to [supabase.com](https://supabase.com) and sign up with GitHub.
 2. Click **New project**. Name it `sahi-lead-agent`, choose a database password (save it), region **Southeast Asia (Singapore)**. Click **Create**.
 3. When it's ready, click **Connect** at the top. Under **ORMs → Prisma** (or *Connection string*), copy:
-   - the **Transaction pooler** string (port **6543**) → this is `DATABASE_URL`. Add `?pgbouncer=true&connection_limit=1` to the end.
+   - the **Transaction pooler** string (port **6543**) → this is `DATABASE_URL`. Add `?pgbouncer=true&connection_limit=5&pool_timeout=20` to the end.
    - the **Session pooler / direct** string (port **5432**) → this is `DIRECT_URL`.
    Replace `[YOUR-PASSWORD]` in both with your database password.
 

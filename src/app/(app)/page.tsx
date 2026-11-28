@@ -7,7 +7,8 @@ import { PageHeader, ScoreBadge, StatusPill } from "@/components/ui";
 export const dynamic = "force-dynamic";
 
 async function getStats() {
-  const [total, qualified, prepared, approved, sent, replies, meetings, won, revenue, byCity, byStatus, followUps, topLeads] = await Promise.all([
+  // One transaction = one database connection, so the dashboard never exhausts the pool.
+  const [total, qualified, prepared, approved, sent, replies, meetings, won, revenue, followUps, topLeads] = await prisma.$transaction([
     prisma.lead.count(),
     prisma.lead.count({ where: { leadScore: { gte: QUALIFIED_THRESHOLD }, status: { not: "DISQUALIFIED" } } }),
     prisma.outreachMessage.count(),
@@ -17,11 +18,12 @@ async function getStats() {
     prisma.lead.count({ where: { meetingAt: { not: null } } }),
     prisma.lead.count({ where: { status: "WON" } }),
     prisma.lead.aggregate({ _sum: { dealValue: true }, where: { status: "WON" } }),
-    prisma.lead.groupBy({ by: ["city"], _count: { _all: true }, orderBy: { _count: { city: "desc" } }, take: 8 }),
-    prisma.lead.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.lead.findMany({ where: { followUpAt: { lte: new Date(Date.now() + 2 * 86_400_000) }, status: { notIn: ["WON", "LOST", "DISQUALIFIED"] } }, orderBy: { followUpAt: "asc" }, take: 6 }),
     prisma.lead.findMany({ where: { status: { in: ["NEW", "QUALIFIED"] } }, orderBy: { leadScore: { sort: "desc", nulls: "last" } }, take: 6 }),
   ]);
+  // groupBy isn't typed well inside a batch transaction, so run these two afterwards, one at a time.
+  const byCity = await prisma.lead.groupBy({ by: ["city"], _count: { _all: true }, orderBy: { _count: { city: "desc" } }, take: 8 });
+  const byStatus = await prisma.lead.groupBy({ by: ["status"], _count: { _all: true } });
   return { total, qualified, prepared, approved, sent, replies, meetings, won, revenue: revenue._sum.dealValue ?? 0, byCity, byStatus, followUps, topLeads };
 }
 
