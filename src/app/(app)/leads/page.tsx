@@ -5,6 +5,7 @@ import { buildLeadOrder, buildLeadWhere, LEAD_STATUSES, type LeadFilters } from 
 import { TARGET_CITIES } from "@/lib/config";
 import { formatDate } from "@/lib/utils";
 import { EmptyState, PageHeader, ScoreBadge, StatusPill } from "@/components/ui";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 
 export const dynamic = "force-dynamic";
 const PAGE_SIZE = 50;
@@ -91,7 +92,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         </EmptyState>
       ) : (
         <div className="card overflow-x-auto">
-          <table className="w-full min-w-[900px]">
+          <table className="w-full min-w-[980px]">
             <thead>
               <tr className="border-b border-zinc-200 dark:border-zinc-800">
                 <th className="th">Score</th>
@@ -104,6 +105,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                 <th className="th">Web</th>
                 <th className="th">Status</th>
                 <th className="th">Follow up</th>
+                <th className="th"></th>
               </tr>
             </thead>
             <tbody>
@@ -152,6 +154,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                     <StatusPill status={l.status} />
                   </td>
                   <td className="td whitespace-nowrap text-xs text-zinc-500">{formatDate(l.followUpAt)}</td>
+                  <td className="td">
+                    <WhatsAppButton leadId={l.id} businessName={l.businessName} hasPhone={Boolean(l.phone || l.whatsapp)} size="sm" />
+                  </td>
                 </tr>
               ))}
             </tbody>

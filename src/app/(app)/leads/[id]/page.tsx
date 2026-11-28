@@ -77,9 +77,9 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           </section>
 
           <section className="card p-5">
-            <h2 className="mb-3 text-sm font-semibold">Outreach messages</h2>
+            <h2 className="mb-3 text-sm font-semibold">WhatsApp messages</h2>
             {lead.messages.length === 0 ? (
-              <p className="text-sm text-zinc-500">No drafts yet. Use the buttons above to prepare one.</p>
+              <p className="text-sm text-zinc-500">No messages yet. Click the green WhatsApp button above.</p>
             ) : (
               <ul className="space-y-3">
                 {lead.messages.map((m) => (

@@ -8,6 +8,8 @@ import { enrichBatch, enrichLead, runDiscovery } from "@/lib/discovery";
 import { generateDraft } from "@/lib/messages";
 import { addKnowledgeDoc } from "@/lib/knowledge";
 import { LEAD_STATUSES } from "@/lib/filters";
+import { claudeConfigured } from "@/lib/claude";
+import { toWhatsAppNumber } from "@/lib/utils";
 
 export type ActionResult = { ok: boolean; message: string };
 
@@ -161,19 +163,66 @@ export async function generateDraftAction(leadId: string, channel: Channel): Pro
   }
 }
 
-/** Draft WhatsApp messages for the top qualified leads that have no message yet. */
+/** Draft WhatsApp messages for qualified leads that have a phone number and no message yet. */
 export async function bulkDraftAction(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   try {
     const user = await requireUser();
-    const limit = Math.min(10, Number(fd.get("limit") ?? 5));
+    const limit = Math.min(claudeConfigured() ? 10 : 50, Number(fd.get("limit") ?? 10));
     const leads = await prisma.lead.findMany({
-      where: { status: "QUALIFIED", messages: { none: {} } },
+      where: { status: "QUALIFIED", messages: { none: {} }, OR: [{ phone: { not: null } }, { whatsapp: { not: null } }] },
       orderBy: { leadScore: "desc" },
       take: limit,
     });
-    const r = await Promise.allSettled(leads.map((l) => generateDraft(l, l.phone ? "WHATSAPP" : l.email ? "EMAIL" : "MESSENGER", user.email ?? undefined)));
-    revalidatePath("/queue");
-    return { ok: true, message: leads.length ? `Prepared ${r.filter((x) => x.status === "fulfilled").length} drafts.` : "No qualified leads without drafts." };
+    let ok = 0;
+    for (let i = 0; i < leads.length; i += 5) {
+      const r = await Promise.allSettled(leads.slice(i, i + 5).map((l) => generateDraft(l, "WHATSAPP", user.email ?? undefined)));
+      ok += r.filter((x) => x.status === "fulfilled").length;
+    }
+    revalidatePath("/", "layout");
+    return { ok: true, message: leads.length ? `Prepared ${ok} WhatsApp messages. Open the WhatsApp Queue to send them.` : "No qualified leads with a phone number are waiting for a message." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export type WhatsAppDraft = { ok: true; id: string; body: string; number: string | null; status: string } | { ok: false; message: string };
+
+/** Get this lead's open WhatsApp message, or write a new one. Never sends anything. */
+export async function prepareWhatsAppAction(leadId: string): Promise<WhatsAppDraft> {
+  try {
+    const user = await requireUser();
+    const lead = await prisma.lead.findUniqueOrThrow({ where: { id: leadId } });
+    const number = toWhatsAppNumber(lead.whatsapp || lead.phone);
+    const existing = await prisma.outreachMessage.findFirst({
+      where: { leadId, channel: "WHATSAPP", status: { in: ["DRAFT", "APPROVED"] } },
+      orderBy: { createdAt: "desc" },
+    });
+    const m = existing ?? (await generateDraft(lead, "WHATSAPP", user.email ?? undefined));
+    revalidatePath("/", "layout");
+    return { ok: true, id: m.id, body: m.body, number, status: m.status };
+  } catch (e) {
+    const r = fail(e);
+    return { ok: false, message: r.message };
+  }
+}
+
+/** Save your edits and approve. The browser then opens WhatsApp for YOU to press send. */
+export async function approveWhatsAppAction(id: string, body: string): Promise<ActionResult> {
+  try {
+    const user = await requireUser();
+    const m = await prisma.outreachMessage.findUniqueOrThrow({ where: { id } });
+    if (m.status === "SENT") return { ok: true, message: "Already sent." };
+    if (m.status === "DRAFT" || m.body !== body) {
+      await prisma.outreachMessage.update({
+        where: { id },
+        data: { body, status: "APPROVED", approvedBy: user.email, approvedAt: m.approvedAt ?? new Date() },
+      });
+      if (m.status === "DRAFT") {
+        await prisma.outreachLog.create({ data: { leadId: m.leadId, messageId: id, action: "approved", channel: m.channel, actor: user.email } });
+      }
+    }
+    revalidatePath("/", "layout");
+    return { ok: true, message: "Approved. WhatsApp is opening." };
   } catch (e) {
     return fail(e);
   }

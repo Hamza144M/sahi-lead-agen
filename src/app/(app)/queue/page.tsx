@@ -7,22 +7,24 @@ import { QueueCard, type QueueItem } from "./QueueCard";
 
 export const dynamic = "force-dynamic";
 
-const TABS: { key: MessageStatus | "LOG"; label: string }[] = [
-  { key: "DRAFT", label: "To review" },
-  { key: "APPROVED", label: "Approved" },
-  { key: "SENT", label: "Sent" },
-  { key: "REJECTED", label: "Rejected" },
-  { key: "LOG", label: "Outreach log" },
+type Tab = "TODO" | "SENT" | "REJECTED" | "LOG";
+const TABS: { key: Tab; label: string; statuses: MessageStatus[] }[] = [
+  { key: "TODO", label: "To send", statuses: ["DRAFT", "APPROVED"] },
+  { key: "SENT", label: "Sent", statuses: ["SENT"] },
+  { key: "REJECTED", label: "Skipped", statuses: ["REJECTED"] },
+  { key: "LOG", label: "History", statuses: [] },
 ];
 
 export default async function QueuePage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const { status: raw } = await searchParams;
-  const status = (TABS.find((t) => t.key === raw)?.key ?? "DRAFT") as MessageStatus | "LOG";
-  const counts = Object.fromEntries((await prisma.outreachMessage.groupBy({ by: ["status"], _count: { _all: true } })).map((r) => [r.status, r._count._all]));
+  // Old links used ?status=DRAFT / APPROVED; both now live under "To send".
+  const status: Tab = raw === "DRAFT" || raw === "APPROVED" ? "TODO" : (TABS.find((t) => t.key === raw)?.key ?? "TODO");
+  const byStatus = Object.fromEntries((await prisma.outreachMessage.groupBy({ by: ["status"], _count: { _all: true } })).map((r) => [r.status, r._count._all]));
+  const counts = Object.fromEntries(TABS.map((t) => [t.key, t.statuses.reduce((n, st) => n + (byStatus[st] ?? 0), 0)]));
 
   return (
     <>
-      <PageHeader title="Outreach Queue" subtitle="Review, edit and approve every message. Nothing is ever sent automatically." />
+      <PageHeader title="WhatsApp Queue" subtitle="Check each message, tap the green button, and press send in WhatsApp. Nothing is ever sent automatically." />
       <div className="mb-4 flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
         {TABS.map((t) => (
           <Link
@@ -38,24 +40,25 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
           </Link>
         ))}
       </div>
-      {status === "LOG" ? <OutreachLog /> : <Messages status={status} />}
+      {status === "LOG" ? <OutreachLog /> : <Messages statuses={TABS.find((t) => t.key === status)!.statuses} />}
     </>
   );
 }
 
-async function Messages({ status }: { status: MessageStatus }) {
+async function Messages({ statuses }: { statuses: MessageStatus[] }) {
+  const todo = statuses.includes("DRAFT");
   const messages = await prisma.outreachMessage.findMany({
-    where: { status },
+    where: { status: { in: statuses } },
     include: { lead: true },
-    orderBy: status === "DRAFT" ? [{ lead: { leadScore: { sort: "desc", nulls: "last" } } }] : [{ updatedAt: "desc" }],
+    orderBy: todo ? [{ lead: { leadScore: { sort: "desc", nulls: "last" } } }] : [{ updatedAt: "desc" }],
     take: 100,
   });
   if (!messages.length) {
     return (
-      <EmptyState title={status === "DRAFT" ? "No drafts waiting" : `No ${status.toLowerCase()} messages`}>
-        {status === "DRAFT" && (
+      <EmptyState title={todo ? "No messages waiting" : "Nothing here yet"}>
+        {todo && (
           <>
-            Prepare drafts from <Link href="/discover" className="text-brand-600 underline">Find Leads</Link> or from any lead page.
+            Click <b>Prepare WhatsApp messages</b> on <Link href="/discover" className="text-brand-600 underline">Find Leads</Link>, or the green WhatsApp button on any lead.
           </>
         )}
       </EmptyState>
@@ -65,12 +68,8 @@ async function Messages({ status }: { status: MessageStatus }) {
   const docs = new Map((await prisma.knowledgeDoc.findMany({ where: { id: { in: docIds } }, select: { id: true, title: true } })).map((d) => [d.id, d.title]));
   const items: QueueItem[] = messages.map((m) => ({
     id: m.id,
-    channel: m.channel,
     status: m.status,
-    subject: m.subject,
     body: m.body,
-    createdAt: m.createdAt.toISOString(),
-    approvedBy: m.approvedBy,
     sentAt: m.sentAt?.toISOString() ?? null,
     citedTitles: m.caseStudyIds.map((id) => docs.get(id)).filter((t): t is string => Boolean(t)),
     lead: {
@@ -79,16 +78,12 @@ async function Messages({ status }: { status: MessageStatus }) {
       city: m.lead.city,
       phone: m.lead.phone,
       whatsapp: m.lead.whatsapp,
-      email: m.lead.email,
-      facebookUrl: m.lead.facebookUrl,
       leadScore: m.lead.leadScore,
     },
   }));
   return (
     <div className="space-y-3">
-      {status === "APPROVED" && (
-        <Notice>Open each message in WhatsApp, email or Messenger, send it yourself, then click &quot;I sent it&quot; so it&apos;s logged and a follow-up is scheduled.</Notice>
-      )}
+      {todo && <Notice>For each message: tap <b>Approve &amp; open WhatsApp</b>, press send in WhatsApp, then come back and tap <b>Yes, I sent it</b>.</Notice>}
       <div className="grid gap-3 xl:grid-cols-2">
         {items.map((i) => (
           <QueueCard key={i.id} item={i} />

@@ -9,7 +9,7 @@ const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/discover", label: "Find Leads", icon: Search },
   { href: "/leads", label: "CRM", icon: Users },
-  { href: "/queue", label: "Outreach Queue", icon: Send },
+  { href: "/queue", label: "WhatsApp Queue", icon: Send },
   { href: "/knowledge", label: "Knowledge Base", icon: BookOpen },
 ];
 

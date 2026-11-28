@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { QUALIFIED_THRESHOLD } from "@/lib/config";
 import { formatDate, formatMYR } from "@/lib/utils";
 import { PageHeader, ScoreBadge, StatusPill } from "@/components/ui";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 
 export const dynamic = "force-dynamic";
 
@@ -52,8 +53,8 @@ export default async function Dashboard() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Total Leads" value={s.total} />
         <Stat label="Qualified Leads" value={s.qualified} sub={`${pct(s.qualified, s.total)} of total · score ≥ ${QUALIFIED_THRESHOLD}`} />
-        <Stat label="Messages Prepared" value={s.prepared} />
-        <Stat label="Messages Approved" value={s.approved} sub={`${s.sent} sent`} />
+        <Stat label="WhatsApp Prepared" value={s.prepared} />
+        <Stat label="WhatsApp Approved" value={s.approved} sub={`${s.sent} sent`} />
         <Stat label="Replies" value={s.replies} sub={`${pct(s.replies, s.sent)} reply rate`} />
         <Stat label="Meetings" value={s.meetings} />
         <Stat label="Clients Won" value={s.won} sub={`${pct(s.won, s.meetings)} of meetings`} />
@@ -121,6 +122,7 @@ function LeadList({ leads, empty, showFollowUp }: { leads: Awaited<ReturnType<ty
             <span className="ml-2 text-xs text-zinc-500">{l.city}</span>
           </Link>
           {showFollowUp ? <span className="text-xs text-zinc-500">{formatDate(l.followUpAt)}</span> : <StatusPill status={l.status} />}
+          <WhatsAppButton leadId={l.id} businessName={l.businessName} hasPhone={Boolean(l.phone || l.whatsapp)} size="sm" />
         </li>
       ))}
     </ul>

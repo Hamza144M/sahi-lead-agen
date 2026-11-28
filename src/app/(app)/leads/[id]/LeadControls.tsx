@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { Channel, Lead, LeadStatus } from "@prisma/client";
-import { enrichLeadAction, generateDraftAction, setStatusAction, updateLeadAction, deleteLeadAction } from "@/app/actions";
+import type { Lead, LeadStatus } from "@prisma/client";
+import { enrichLeadAction, setStatusAction, updateLeadAction, deleteLeadAction } from "@/app/actions";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/forms";
 import { LEAD_STATUSES } from "@/lib/filters";
 import { cn } from "@/lib/utils";
@@ -27,20 +28,11 @@ export function StatusButtons({ id, status }: { id: string; status: LeadStatus }
   );
 }
 
-export function LeadActions({ lead }: { lead: Pick<Lead, "id" | "phone" | "email" | "facebookUrl"> }) {
+export function LeadActions({ lead }: { lead: Pick<Lead, "id" | "businessName" | "phone" | "whatsapp"> }) {
   const router = useRouter();
-  const channels: { c: Channel; label: string; ok: boolean }[] = [
-    { c: "WHATSAPP", label: "WhatsApp draft", ok: Boolean(lead.phone) },
-    { c: "EMAIL", label: "Email draft", ok: Boolean(lead.email) },
-    { c: "MESSENGER", label: "Messenger draft", ok: Boolean(lead.facebookUrl) },
-  ];
   return (
     <div className="flex flex-wrap gap-2">
-      {channels.map(({ c, label, ok }) => (
-        <ActionButton key={c} className={ok ? "btn-primary" : "btn-secondary"} action={() => generateDraftAction(lead.id, c)} onDone={() => router.refresh()}>
-          {label}
-        </ActionButton>
-      ))}
+      <WhatsAppButton leadId={lead.id} businessName={lead.businessName} hasPhone={Boolean(lead.phone || lead.whatsapp)} size="lg" />
       <ActionButton action={() => enrichLeadAction(lead.id)} onDone={() => router.refresh()}>
         Re-analyse
       </ActionButton>

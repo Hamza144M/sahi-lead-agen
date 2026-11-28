@@ -15,7 +15,7 @@ export default async function DiscoverPage() {
   const [runs, unscored, qualifiedNoDraft] = await Promise.all([
     prisma.discoveryRun.findMany({ orderBy: { startedAt: "desc" }, take: 15 }),
     prisma.lead.count({ where: { scoredAt: null } }),
-    prisma.lead.count({ where: { status: "QUALIFIED", messages: { none: {} } } }),
+    prisma.lead.count({ where: { status: "QUALIFIED", messages: { none: {} }, OR: [{ phone: { not: null } }, { whatsapp: { not: null } }] } }),
   ]);
   const sources = availableSources();
   const defaultSource = defaultSourceId();
@@ -98,20 +98,21 @@ export default async function DiscoverPage() {
         </section>
 
         <section className="card p-5">
-          <h2 className="text-sm font-semibold">3. Prepare outreach</h2>
+          <h2 className="text-sm font-semibold">3. Prepare WhatsApp messages</h2>
           <p className="mb-4 mt-1 text-xs text-zinc-500">
-            Drafts personalised messages for top qualified leads with no message yet (<b>{qualifiedNoDraft}</b>). Drafts go to the queue for your approval; nothing is sent.
+            Writes a personal WhatsApp message for each qualified lead with a phone number (<b>{qualifiedNoDraft}</b> waiting). They wait in the WhatsApp Queue for you to approve; nothing is sent automatically.
           </p>
           <ActionForm action={bulkDraftAction} className="space-y-3">
             <div>
               <label className="label">How many</label>
-              <select name="limit" className="input" defaultValue="5">
-                <option>3</option>
+              <select name="limit" className="input" defaultValue="10">
                 <option>5</option>
                 <option>10</option>
+                <option>25</option>
+                <option>50</option>
               </select>
             </div>
-            <SubmitButton pendingText="Writing…">Prepare drafts</SubmitButton>
+            <SubmitButton pendingText="Writing…">Prepare WhatsApp messages</SubmitButton>
           </ActionForm>
         </section>
       </div>
