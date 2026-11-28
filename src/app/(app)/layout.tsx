@@ -10,7 +10,8 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  const drafts = await prisma.outreachMessage.count({ where: { status: "DRAFT" } });
+  // Never let the badge count take the whole app down; the page itself will show any DB error.
+  const drafts = await prisma.outreachMessage.count({ where: { status: "DRAFT" } }).catch(() => 0);
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
