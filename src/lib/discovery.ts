@@ -110,8 +110,13 @@ export async function rescoreLead(leadId: string) {
 /** Enrich the N oldest un-scored leads. Used by the cron and the "Analyse next batch" button. */
 export async function enrichBatch(limit: number) {
   const leads = await prisma.lead.findMany({ where: { scoredAt: null }, orderBy: { createdAt: "asc" }, take: limit, select: { id: true } });
-  const results = await Promise.allSettled(leads.map((l) => enrichLead(l.id)));
-  return { attempted: leads.length, ok: results.filter((r) => r.status === "fulfilled").length };
+  // 5 at a time so we stay within the database connection pool.
+  let ok = 0;
+  for (let i = 0; i < leads.length; i += 5) {
+    const results = await Promise.allSettled(leads.slice(i, i + 5).map((l) => enrichLead(l.id)));
+    ok += results.filter((r) => r.status === "fulfilled").length;
+  }
+  return { attempted: leads.length, ok };
 }
 
 /** Rotates through every keyword x city pair, picking the ones searched least recently. */
