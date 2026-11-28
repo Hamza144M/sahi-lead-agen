@@ -9,11 +9,12 @@ export const maxDuration = 300;
 export async function GET(req: NextRequest) {
   const denied = checkCron(req);
   if (denied) return denied;
-  if (!process.env.GOOGLE_PLACES_API_KEY) return NextResponse.json({ skipped: "GOOGLE_PLACES_API_KEY not set" });
 
   const pairs = await nextSearchPairs(Number(process.env.CRON_SEARCHES_PER_RUN ?? 4));
   const results = [];
   for (const p of pairs) {
+    // Be polite to the free OpenStreetMap servers: one query at a time, a short pause between them.
+    if (results.length) await new Promise((r) => setTimeout(r, 5000));
     try {
       const run = await runDiscovery(p.keyword, p.city);
       results.push({ ...p, created: run.created, updated: run.updated });

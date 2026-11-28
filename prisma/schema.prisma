@@ -210,6 +210,7 @@ model DiscoveryRun {
   id         String   @id @default(cuid())
   keyword    String
   city       String
+  source     String   @default("osm")
   status     String   @default("running") // running | done | failed
   found      Int      @default(0)
   created    Int      @default(0)

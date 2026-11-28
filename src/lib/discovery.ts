@@ -1,16 +1,16 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
-import { getSource } from "./sources";
+import { defaultSourceId, getSource } from "./sources";
 import { analyseWebsite } from "./sources/website";
 import { fetchFacebookPage } from "./sources/facebook";
 import { scoreLead } from "./scoring";
 import { QUALIFIED_THRESHOLD, TARGET_CITIES, TARGET_KEYWORDS } from "./config";
 
 /** Step 1: search a source for one keyword in one city and upsert results into the CRM. */
-export async function runDiscovery(keyword: string, city: string, sourceId = "google_places", maxResults = 60) {
+export async function runDiscovery(keyword: string, city: string, sourceId = defaultSourceId(), maxResults = 60) {
   const source = getSource(sourceId);
   if (!source) throw new Error(`Unknown source ${sourceId}`);
-  const run = await prisma.discoveryRun.create({ data: { keyword, city } });
+  const run = await prisma.discoveryRun.create({ data: { keyword, city, source: source.id } });
   try {
     const found = await source.search(keyword, city, { maxResults });
     let created = 0;
@@ -32,10 +32,12 @@ export async function runDiscovery(keyword: string, city: string, sourceId = "go
         ? await prisma.lead.findUnique({ where: { placeId: b.placeId }, select: { id: true } })
         : await prisma.lead.findFirst({ where: { businessName: b.businessName, address: b.address }, select: { id: true } });
       if (existing) {
-        await prisma.lead.update({ where: { id: existing.id }, data: listing });
+        await prisma.lead.update({ where: { id: existing.id }, data: stripEmpty(listing) });
         updated++;
       } else {
-        await prisma.lead.create({ data: { ...listing, placeId: b.placeId, source: b.source, searchKeyword: keyword } });
+        await prisma.lead.create({
+          data: { ...listing, email: b.email, facebookUrl: b.facebookUrl, placeId: b.placeId, source: b.source, searchKeyword: keyword },
+        });
         created++;
       }
     }
@@ -122,4 +124,9 @@ export async function nextSearchPairs(n: number) {
   }
   const pairs = TARGET_KEYWORDS.flatMap((k) => TARGET_CITIES.map((c) => ({ keyword: k as string, city: c as string })));
   return pairs.sort((a, b) => (last.get(`${a.keyword}|${a.city}`) ?? 0) - (last.get(`${b.keyword}|${b.city}`) ?? 0)).slice(0, n);
+}
+
+/** Drop undefined values so a refresh never blanks out data we already have. */
+function stripEmpty<T extends Record<string, unknown>>(o: T): Partial<T> {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== "")) as Partial<T>;
 }

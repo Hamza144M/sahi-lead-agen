@@ -5,6 +5,8 @@ export interface DiscoveredBusiness {
   businessName: string;
   phone?: string;
   website?: string;
+  email?: string;
+  facebookUrl?: string;
   address?: string;
   city?: string;
   googleRating?: number;

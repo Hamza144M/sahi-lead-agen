@@ -23,9 +23,11 @@ export function heuristicScores(lead: Lead): Omit<Scores, "aiSummary" | "aiOppor
   const ws = (lead.websiteSignals ?? null) as WebsiteSignals | null;
 
   // Business health: reputation and maturity on Google
-  const rating = lead.googleRating ?? 0;
-  const reviews = lead.reviewCount ?? 0;
-  const healthScore = clamp((rating / 5) * 55 + Math.min(45, Math.log10(reviews + 1) * 20));
+  // When there is no rating (e.g. OpenStreetMap leads), judge by how established the business looks online.
+  const healthScore =
+    lead.googleRating != null
+      ? clamp((lead.googleRating / 5) * 55 + Math.min(45, Math.log10((lead.reviewCount ?? 0) + 1) * 20))
+      : clamp(30 + (lead.website ? 20 : 0) + (lead.phone ? 10 : 0) + (lead.email ? 10 : 0) + (lead.facebookUrl ? 10 : 0) + (lead.address ? 10 : 0));
 
   // Facebook activity
   let facebookScore = 0;
@@ -85,11 +87,32 @@ const AIScoreSchema = z.object({
   opportunities: z.array(z.string()).describe("3-5 specific, concrete marketing opportunities"),
 });
 
+/** Rule-based opportunities and summary, used in free mode (no Claude key). */
+export function heuristicInsights(lead: Lead, s: ReturnType<typeof heuristicScores>) {
+  const ws = (lead.websiteSignals ?? null) as WebsiteSignals | null;
+  const opps: string[] = [];
+  if (!lead.facebookUrl) opps.push("No Facebook Page found: set up a page and run local Facebook ads for aircond servicing.");
+  else if ((lead.fbPostsPerMonth ?? 0) < 4) opps.push("Facebook Page posts rarely: a weekly content plan (before/after cleaning videos, promos) would keep them visible.");
+  if (ws?.reachable && !ws.hasMetaPixel) opps.push("No Meta Pixel on the website, so they can't retarget visitors or measure ad results.");
+  if (!lead.website) opps.push("No website: a simple landing page with a WhatsApp button would capture more enquiries.");
+  else if (ws?.reachable && !ws.hasWhatsAppLink) opps.push("Website has no WhatsApp button: most Malaysian customers prefer to book by WhatsApp.");
+  if (ws?.reachable && !ws.mobileViewport) opps.push("Website is not mobile-friendly, which loses visitors coming from Facebook ads.");
+  if (lead.googleRating != null && lead.googleRating >= 4.3 && (lead.reviewCount ?? 0) >= 30)
+    opps.push(`Strong reputation (${lead.googleRating}★, ${lead.reviewCount} reviews) that isn't being used in ads yet.`);
+  if (opps.length < 3) opps.push("Seasonal campaigns (hot season, Hari Raya, CNY) for chemical cleaning and servicing packages.");
+
+  const parts = [
+    lead.googleRating != null ? `Rated ${lead.googleRating}★ from ${lead.reviewCount ?? 0} reviews.` : "No rating data available.",
+    lead.facebookUrl ? `Facebook activity score ${s.facebookScore}/100.` : "No Facebook Page found.",
+    lead.website ? `Website score ${s.websiteScore}/100.` : "No website found.",
+    `Growth opportunity ${s.growthScore}/100.`,
+  ];
+  return { aiSummary: `${parts.join(" ")} (Rule-based analysis.)`, aiOpportunities: opps.slice(0, 5) };
+}
+
 export async function scoreLead(lead: Lead): Promise<Scores> {
   const base = heuristicScores(lead);
-  if (!claudeConfigured()) {
-    return { ...base, aiSummary: "Heuristic scores (Claude not configured).", aiOpportunities: [] };
-  }
+  if (!claudeConfigured()) return { ...base, ...heuristicInsights(lead, base) };
 
   const facts = {
     businessName: lead.businessName,

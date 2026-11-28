@@ -28,7 +28,8 @@ export async function discoverAction(_: ActionResult | null, fd: FormData): Prom
     const keyword = str(fd.get("keyword"));
     const city = str(fd.get("city"));
     if (!keyword || !city) return { ok: false, message: "Pick a keyword and a city" };
-    const run = await runDiscovery(keyword, city, "google_places", Number(fd.get("max") ?? 60));
+    const source = str(fd.get("source")) ?? undefined;
+    const run = await runDiscovery(keyword, city, source, Number(fd.get("max") ?? 60));
     revalidatePath("/", "layout");
     return { ok: true, message: `Found ${run.found}: ${run.created} new, ${run.updated} updated.` };
   } catch (e) {

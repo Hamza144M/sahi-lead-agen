@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { TARGET_CITIES, TARGET_KEYWORDS } from "@/lib/config";
 import { claudeConfigured } from "@/lib/claude";
 import { facebookConfigured } from "@/lib/sources/facebook";
+import { availableSources, defaultSourceId } from "@/lib/sources";
 import { bulkDraftAction, createLeadAction, discoverAction, enrichBatchAction } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { Notice, PageHeader } from "@/components/ui";
@@ -16,15 +17,17 @@ export default async function DiscoverPage() {
     prisma.lead.count({ where: { scoredAt: null } }),
     prisma.lead.count({ where: { status: "QUALIFIED", messages: { none: {} } } }),
   ]);
-  const placesOk = Boolean(process.env.GOOGLE_PLACES_API_KEY);
+  const sources = availableSources();
+  const defaultSource = defaultSourceId();
 
   return (
     <>
       <PageHeader title="Find Leads" subtitle="Search, analyse and qualify aircond businesses across Malaysia" />
 
       <div className="mb-4 space-y-2">
-        {!placesOk && <Notice tone="warn">Set GOOGLE_PLACES_API_KEY to search Google Maps listings. You can still add leads by hand below.</Notice>}
-        {!claudeConfigured() && <Notice tone="warn">Set ANTHROPIC_API_KEY to enable AI scoring and message drafting. Until then scores are rule-based.</Notice>}
+        {!claudeConfigured() && (
+          <Notice>Running in free mode: scores are rule-based and messages are written from templates using your knowledge base. Add an ANTHROPIC_API_KEY any time for AI-written analysis and messages.</Notice>
+        )}
         {!facebookConfigured() && (
           <Notice>
             Facebook pages are found from each business&apos;s website. Followers and posts need a Meta-approved Graph API token (FACEBOOK_ACCESS_TOKEN), or you can type them in on the lead page.
@@ -34,9 +37,19 @@ export default async function DiscoverPage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card p-5">
-          <h2 className="text-sm font-semibold">1. Search Google listings</h2>
-          <p className="mb-4 mt-1 text-xs text-zinc-500">Up to 60 businesses per search. Existing leads are updated, not duplicated.</p>
+          <h2 className="text-sm font-semibold">1. Search business listings</h2>
+          <p className="mb-4 mt-1 text-xs text-zinc-500">Existing leads are updated, not duplicated. OpenStreetMap is free; Google Places has ratings and more businesses but needs a billing account.</p>
           <ActionForm action={discoverAction} className="space-y-3">
+            <div>
+              <label className="label">Source</label>
+              <select name="source" className="input" defaultValue={defaultSource}>
+                {sources.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div>
               <label className="label">Business type</label>
               <select name="keyword" className="input">

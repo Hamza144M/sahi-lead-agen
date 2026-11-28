@@ -4,6 +4,7 @@
  */
 export const AGENCY = {
   name: "SAHI MARKETING AGENCY",
+  displayName: "SAHI Marketing Agency",
   owner: "Muhammad Hamza",
   website: "https://sahimarketing.netlify.app/",
   whatsapp: "+92 342 6990105",

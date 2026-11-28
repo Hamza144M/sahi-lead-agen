@@ -20,7 +20,8 @@ export async function extractText(file: File, type: DocType): Promise<string> {
     return (await mammoth.extractRawText({ buffer: buf })).value;
   }
   if (mime.startsWith("image/")) {
-    if (!claudeConfigured()) return `[Image ${file.name} — set ANTHROPIC_API_KEY to read screenshots]`;
+    // Free mode can't read images: the numbers should be typed into the text box alongside the upload.
+    if (!claudeConfigured()) return "";
     const mt = (["image/png", "image/jpeg", "image/webp", "image/gif"].includes(mime) ? mime : "image/png") as
       | "image/png"
       | "image/jpeg"
@@ -38,7 +39,11 @@ const SummarySchema = z.object({
 });
 
 export async function summarise(title: string, content: string) {
-  if (!claudeConfigured() || !content.trim()) return { summary: content.slice(0, 500), tags: [] as string[] };
+  if (!claudeConfigured() || !content.trim()) {
+    const summary = content.replace(/\s+/g, " ").trim().slice(0, 400);
+    const tags = [...new Set((`${title} ${content}`.toLowerCase().match(/aircond|aircon|hvac|facebook|whatsapp|leads|roas|kuala lumpur|selangor|johor|penang|ipoh|melaka|shah alam|putrajaya/g) ?? []))];
+    return { summary, tags };
+  }
   return claudeJSON({
     system: "You index a marketing agency's portfolio documents so they can be cited in outreach. Never invent numbers.",
     prompt: `Title: ${title}\n\nDocument:\n${content.slice(0, 30_000)}`,
@@ -52,7 +57,13 @@ export async function addKnowledgeDoc(input: { title: string; type: DocType; fil
   let content = input.text?.trim() ?? "";
   if (input.file && input.file.size > 0) content = [content, await extractText(input.file, input.type)].filter(Boolean).join("\n\n");
   content = content.slice(0, MAX_CONTENT);
-  if (!content) throw new Error("Nothing to save: upload a file or paste text.");
+  if (!content) {
+    throw new Error(
+      input.file?.type.startsWith("image/") && !claudeConfigured()
+        ? "In free mode screenshots can't be read automatically. Type the key results (e.g. 312 leads at RM4.20 each) into the text box and upload again."
+        : "Nothing to save: upload a file or paste text.",
+    );
+  }
   const { summary, tags } = await summarise(input.title, content);
   return prisma.knowledgeDoc.create({
     data: {

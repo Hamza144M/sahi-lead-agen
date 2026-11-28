@@ -52,7 +52,7 @@ function cityFrom(components: Array<{ longText: string; types: string[] }> = [],
 
 export const googlePlacesSource: DiscoverySource = {
   id: "google_places",
-  label: "Google Places API",
+  label: "Google Places (needs API key)",
   isConfigured: () => Boolean(process.env.GOOGLE_PLACES_API_KEY),
 
   async search(keyword, city, opts = {}) {

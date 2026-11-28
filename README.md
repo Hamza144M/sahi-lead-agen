@@ -5,73 +5,83 @@ It finds air-conditioning service businesses across Malaysia, analyses their onl
 
 | Step | What the app does |
 | --- | --- |
-| 1. Find | Searches Google listings (Google Places API) for aircond service, repair, installation, chemical cleaning, HVAC and cooling businesses in KL, Selangor, JB, Penang, Ipoh, Melaka, Shah Alam, Putrajaya and Malaysia-wide. Saves name, phone, website, address, city, rating, review count, Maps URL and category. |
+| 1. Find | Searches **OpenStreetMap** (free, no key) or, optionally, Google Places for aircond service, repair, installation, chemical cleaning, HVAC and cooling businesses in KL, Selangor, JB, Penang, Ipoh, Melaka, Shah Alam, Putrajaya and Malaysia-wide. Saves name, phone, website, email, address, city, Maps link and category (plus rating and review count with Google Places). |
 | 2. Enrich | Reads each business's own website to find its public email, owner name (when published), official Facebook page and marketing signals (Meta Pixel, Google Analytics, WhatsApp button, mobile-friendly, HTTPS, speed). Pulls Facebook followers, likes, last post and posting frequency via the Graph API when a token with access is configured. |
-| 3. Score | Claude scores Business Health, Facebook Activity, Marketing, Website, Growth Opportunity and an Overall Lead Score (0–100), writes a summary, and lists concrete opportunities. Leads scoring 60+ become **Qualified**. |
+| 3. Score | Rule-based scoring (free) or Claude (optional) scores Business Health, Facebook Activity, Marketing, Website, Growth Opportunity and an Overall Lead Score (0–100), writes a summary, and lists concrete opportunities. Leads scoring 60+ become **Qualified**. |
 | 4. CRM | Every lead has contact details, links, scores, status (new → qualified → contacted → replied → meeting → won/lost), notes, last contact, follow-up date and deal value. |
-| 5. Knowledge base | Upload client results, Facebook Ads results, case studies, screenshots, testimonials and campaign reports (PDF, DOCX, TXT, CSV, images). Text is extracted; screenshots are read by Claude so their numbers can be quoted. |
-| 6. Messages | Claude writes English outreach for WhatsApp, email or Messenger that mentions the lead's Facebook page, business name, a specific opportunity, the free audit, your experience, a real case study from the knowledge base, and a CTA. It never invents numbers. |
+| 5. Knowledge base | Upload client results, Facebook Ads results, case studies, screenshots, testimonials and campaign reports (PDF, DOCX, TXT, CSV, images). Text is extracted and the best match is quoted in messages. With Claude enabled, screenshots are read automatically; in free mode, type the key numbers next to the screenshot. |
+| 6. Messages | Personalised English templates (free) or Claude-written messages (optional) for WhatsApp, email or Messenger. Each mentions the lead's Facebook page, business name, a specific opportunity, the free audit, your experience, a real case study from the knowledge base, and a CTA. It never invents numbers. |
 | 7. Queue | Drafts land in an approval queue. You edit, approve or reject. Approved messages open in WhatsApp / your email app / Messenger pre-filled; you press send, then click **I sent it**. Every step is logged. **Nothing is ever sent automatically.** |
 | 8. Dashboard | Total leads, qualified, messages prepared/approved, replies, meetings, clients won, revenue, pipeline, leads by city, top leads, follow-ups due. |
 | 9. Filters | City, rating, lead score, Facebook activity, website, status, free-text search, sort. |
 | 10. Export | CSV, Excel and PDF of the current filtered view. |
 
-Stack: Next.js 15 (App Router) · TypeScript · Tailwind CSS 4 · Prisma 6 · PostgreSQL on Supabase · Auth.js (Google login) · Anthropic Claude · Vercel (+ Vercel Cron).
+Stack: Next.js 15 (App Router) · TypeScript · Tailwind CSS 4 · Prisma 6 · PostgreSQL on Supabase · Auth.js (Google login) · Vercel (+ Vercel Cron) · optional Anthropic Claude.
+
+## Free vs paid
+
+Everything runs **free, with no credit card**, on the free tiers of GitHub, Supabase, Vercel and Google Cloud (login only):
+
+| Part | Free mode (default) | Optional paid upgrade |
+| --- | --- | --- |
+| Finding leads | OpenStreetMap (Overpass API) | Google Places API (`GOOGLE_PLACES_API_KEY`): ratings, review counts, more businesses |
+| Scoring | Rule-based scores and opportunities | Claude (`ANTHROPIC_API_KEY`): AI analysis |
+| Messages | Personalised templates using lead data + your best case study | Claude-written messages |
+| Screenshots in knowledge base | Type the numbers in the text box | Read automatically by Claude |
+
+OpenStreetMap has fewer small Malaysian businesses than Google and no star ratings. To fill gaps, add businesses you find on Google Maps or Facebook by hand on **Find Leads → Add a lead manually**, then click **Re-analyse**.
 
 ---
 
-## 1. Setup (about 30 minutes)
+## 1. Setup (free, about 30 minutes, no card)
 
-You need accounts on: GitHub, Vercel, Supabase, Google Cloud, Anthropic. Facebook is optional.
+You need free accounts on **GitHub**, **Supabase**, **Vercel** and **Google** (for login only).
 
-### 1.1 Database: Supabase
+### Step 1: Database (Supabase)
 
-1. Create a project at [supabase.com](https://supabase.com) (region: Singapore `ap-southeast-1` is closest to Malaysia).
-2. **Project Settings → Database → Connection string**:
-   - *Transaction pooler* (port **6543**) → `DATABASE_URL`, and append `?pgbouncer=true&connection_limit=1`
-   - *Session pooler / direct* (port **5432**) → `DIRECT_URL`
+1. Go to [supabase.com](https://supabase.com) and sign up with GitHub.
+2. Click **New project**. Name it `sahi-lead-agent`, choose a database password (save it), region **Southeast Asia (Singapore)**. Click **Create**.
+3. When it's ready, click **Connect** at the top. Under **ORMs → Prisma** (or *Connection string*), copy:
+   - the **Transaction pooler** string (port **6543**) → this is `DATABASE_URL`. Add `?pgbouncer=true&connection_limit=1` to the end.
+   - the **Session pooler / direct** string (port **5432**) → this is `DIRECT_URL`.
+   Replace `[YOUR-PASSWORD]` in both with your database password.
 
-### 1.2 Google login (OAuth)
+### Step 2: Google login
 
-1. [Google Cloud Console](https://console.cloud.google.com/) → create a project → **APIs & Services → OAuth consent screen** (External, add your email as a test user, or publish).
-2. **Credentials → Create credentials → OAuth client ID → Web application**.
-3. Authorised redirect URIs:
-   - `http://localhost:3000/api/auth/callback/google`
-   - `https://YOUR-APP.vercel.app/api/auth/callback/google`
-4. Copy the client ID/secret to `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET`.
-5. Put your Google email(s) in `ALLOWED_EMAILS` (comma-separated). Only these accounts can sign in.
-6. Generate `AUTH_SECRET` with `npx auth secret` or `openssl rand -base64 32`.
+1. Go to [console.cloud.google.com](https://console.cloud.google.com/) and create a project (no billing needed).
+2. **APIs & Services → OAuth consent screen**: choose *External*, fill in the app name and your email, and add your Gmail as a **test user**.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application**.
+4. Under **Authorised redirect URIs** add `https://YOUR-APP.vercel.app/api/auth/callback/google` (you'll know the exact address after Step 4; you can come back and add it) and `http://localhost:3000/api/auth/callback/google`.
+5. Copy the **Client ID** → `AUTH_GOOGLE_ID` and **Client secret** → `AUTH_GOOGLE_SECRET`.
 
-### 1.3 Google Places API (lead search)
+### Step 3: Secrets
 
-1. Same Google Cloud project → **APIs & Services → Library → "Places API (New)" → Enable**. Billing must be enabled.
-2. **Credentials → Create credentials → API key**. Restrict it to *Places API (New)*.
-3. Set `GOOGLE_PLACES_API_KEY`.
+- `AUTH_SECRET`: any long random text. You can generate one at [generate-secret.vercel.app/32](https://generate-secret.vercel.app/32).
+- `ALLOWED_EMAILS`: your Gmail address. Only this account can sign in.
+- `CRON_SECRET`: another long random text (for the nightly jobs).
 
-Cost: Text Search with phone/website/rating fields is billed per request (each request returns up to 20 places; one search uses up to 3 requests). Google gives a monthly free usage allowance; check current pricing at [mapsplatform.google.com/pricing](https://mapsplatform.google.com/pricing/) and set a budget alert.
+### Step 4: Deploy on Vercel
 
-### 1.4 Claude (AI scoring and messages)
+1. Go to [vercel.com](https://vercel.com), sign up with GitHub (Hobby plan is free).
+2. **Add New → Project → Import** your GitHub repo.
+3. Open **Environment Variables** and add: `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAILS`, `CRON_SECRET`.
+4. Change **Build Command** to `npx prisma migrate deploy && npm run build` (this creates the database tables).
+5. Click **Deploy**. When it finishes, copy your app address (e.g. `https://sahi-lead-agen.vercel.app`) and add `https://…/api/auth/callback/google` to your Google OAuth client (Step 2.4).
+6. Open the app, sign in with Google, go to **Knowledge Base** and add your best results, then **Find Leads**.
 
-1. Create a key at [console.anthropic.com](https://console.anthropic.com/) → `ANTHROPIC_API_KEY`.
-2. Default model is `claude-opus-5-5`. To lower cost, set `CLAUDE_MODEL=claude-sonnet-5-5`.
+### Optional upgrades
 
-Rough usage: scoring ≈ 3–5k tokens per lead, a draft ≈ 6–10k tokens (it includes knowledge-base excerpts).
-
-### 1.5 Facebook (optional)
-
-The app always finds a business's Facebook page from its website. To also pull followers, likes and recent posts automatically you need a Meta app approved for **Page Public Metadata Access** and **Page Public Content Access** (Meta app review). Put its token in `FACEBOOK_ACCESS_TOKEN`.
-
-Without it, open the lead and fill in the Facebook stats by hand under *Facebook stats*; scoring uses whatever you enter. See [Data sources and limits](#4-data-sources-and-limits).
-
----
+- **Claude AI** (`ANTHROPIC_API_KEY`, paid per use, from [console.anthropic.com](https://console.anthropic.com/)): AI scoring, AI-written messages, and screenshot reading. Default model `claude-opus-5-5`; set `CLAUDE_MODEL=claude-sonnet-5-5` for lower cost.
+- **Google Places** (`GOOGLE_PLACES_API_KEY`, needs a billing account): enable *Places API (New)* in Google Cloud and create a key restricted to it. Adds ratings and review counts. Check [pricing](https://mapsplatform.google.com/pricing/) and set a budget alert.
+- **Facebook stats** (`FACEBOOK_ACCESS_TOKEN`): needs a Meta app approved for *Page Public Metadata Access* and *Page Public Content Access*. Without it, the app still finds each Facebook page from the business's website, and you can type followers and posts in on the lead page.
 
 ## 2. Run locally
 
 ```bash
-git clone https://github.com/Hamza144M/sahi-lead-agent.git
-cd sahi-lead-agent
+git clone https://github.com/Hamza144M/sahi-lead-agen.git
+cd sahi-lead-agen
 npm install
-cp .env.example .env        # fill in the values from section 1
+cp .env.example .env        # fill in the values from section 1 (leave optional ones empty)
 npx prisma migrate deploy   # creates the tables in Supabase
 npm run db:seed             # optional: 3 demo leads to explore the UI
 npm run dev                 # http://localhost:3000
@@ -79,13 +89,9 @@ npm run dev                 # http://localhost:3000
 
 Remove demo leads later with `npm run db:seed -- --clear`.
 
-## 3. Deploy to Vercel
+## 3. Scheduled jobs
 
-1. Push to GitHub, then **vercel.com → Add New → Project → import `sahi-lead-agent`**.
-2. Add every variable from `.env.example` under **Settings → Environment Variables** (Production + Preview).
-   Also add `CRON_SECRET` (any long random string).
-3. Deploy. The build runs `prisma generate`. Apply migrations from your machine with `npx prisma migrate deploy` (uses `DIRECT_URL`), or add it to the build command: `prisma migrate deploy && npm run build`.
-4. Add the production callback URL to your Google OAuth client (step 1.2).
+Deployment steps are in [Step 4](#step-4-deploy-on-vercel) above.
 
 ### Automation (Vercel Cron)
 
@@ -93,18 +99,20 @@ Remove demo leads later with `npm run db:seed -- --clear`.
 
 | Job | Schedule | What it does |
 | --- | --- | --- |
-| `/api/cron/discover` | daily 01:00 UTC | Runs `CRON_SEARCHES_PER_RUN` (default 4) keyword × city searches, rotating through all 54 combinations, least-recently-searched first. |
+| `/api/cron/discover` | daily 01:00 UTC | Runs `CRON_SEARCHES_PER_RUN` (default 4) keyword × city searches on OpenStreetMap (or Google Places if its key is set), rotating through all 54 combinations, least-recently-searched first, with a pause between searches. |
 | `/api/cron/enrich` | daily 01:30 UTC | Analyses and scores `CRON_ENRICH_PER_RUN` (default 15) new leads. |
 
-Both require `CRON_SECRET`. Long-running functions need a Vercel plan that allows up to 300 s (`maxDuration`); on Hobby, lower the batch sizes. Drafting is never scheduled: you click **Prepare drafts** so you stay in control of AI spend and tone.
+Both require `CRON_SECRET`. The free Hobby plan allows these daily jobs; if a run times out, lower `CRON_SEARCHES_PER_RUN` and `CRON_ENRICH_PER_RUN`. Drafting is never scheduled: you click **Prepare drafts** so you stay in control of AI spend and tone.
 
 ---
 
 ## 4. Data sources and limits
 
-This platform uses official APIs and public websites only.
+This platform uses official APIs, open data and public websites only.
 
-- **Google Maps**: data comes from the **Google Places API**, not by scraping Google Maps, which Google's terms prohibit. Each query returns at most 60 places, so the agent spreads searches across keywords and cities. Places data may be cached in line with Google's terms; re-run searches to refresh.
+- **OpenStreetMap** (default): open data from the Overpass API, used under the [ODbL licence](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors). The agent sends one query per search, pauses between nightly searches, and identifies itself, per the [Overpass usage policy](https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances). If the public server is busy, wait a minute, or set `OVERPASS_URL` to another instance.
+
+- **Google Maps** (optional): data comes from the **Google Places API**, not by scraping Google Maps, which Google's terms prohibit. Each query returns at most 60 places, so the agent spreads searches across keywords and cities. Places data may be cached in line with Google's terms; re-run searches to refresh.
 - **Business websites**: the agent fetches at most 3 public pages per business (home + contact/about), identifies itself with a User-Agent, and only reads what is publicly published (emails, social links, owner name if stated).
 - **Facebook**: data comes from the **Facebook Graph API**. Reading other businesses' pages needs Meta's Page Public Metadata/Content Access approval. The agent does **not** scrape facebook.com. *Messenger Available* is assumed true when the page resolves, since the API doesn't expose that setting.
 - **Owner names and emails** are only stored when the business publishes them on its own site.
@@ -125,11 +133,11 @@ src/
   auth.ts, auth.config.ts, middleware.ts    Google login + route protection (ALLOWED_EMAILS)
   lib/
     config.ts            Agency profile, target keywords and cities, model, qualification threshold
-    sources/             googlePlaces.ts · website.ts · facebook.ts · pluggable DiscoverySource interface
+    sources/             openStreetMap.ts (free default) · googlePlaces.ts · website.ts · facebook.ts · pluggable DiscoverySource
     discovery.ts         Search → upsert → enrich → score pipeline
-    scoring.ts           Rule-based baseline + Claude scoring (structured output)
+    scoring.ts           Rule-based scores and opportunities; Claude scoring when a key is set
     knowledge.ts         File text extraction, screenshot reading, retrieval for prompts
-    messages.ts          Claude outreach writer (always saves as DRAFT)
+    messages.ts          Template drafts (free) or Claude drafts; always saved as DRAFT
     filters.ts, export.ts
   app/
     actions.ts           All server actions (each checks the signed-in user)
