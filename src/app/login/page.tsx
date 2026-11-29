@@ -9,21 +9,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const host = (await headers()).get("host") ?? "";
   const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   const onPreview = Boolean(prod && host && host !== prod && host.endsWith(".vercel.app"));
+  // Google only accepts sign-ins from the real address, so send test copies there.
+  if (onPreview) redirect(`https://${prod}/login${error ? `?error=${encodeURIComponent(error)}` : ""}`);
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="card w-full max-w-sm p-8 text-center">
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 text-xl font-bold text-white">S</div>
         <h1 className="text-lg font-semibold">{AGENCY.name}</h1>
         <p className="mt-1 text-sm text-zinc-500">AI Lead Agent</p>
-        {onPreview && (
-          <div className="mt-4 rounded-lg bg-amber-50 p-3 text-left text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            This is a test copy of the app, and Google sign-in only works on the real one. Open{" "}
-            <a className="font-semibold underline" href={`https://${prod}`}>
-              {prod}
-            </a>{" "}
-            instead.
-          </div>
-        )}
         {error && <SignInError error={error} email={email} />}
         <form
           className="mt-6"
