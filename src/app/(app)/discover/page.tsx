@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { TARGET_CITIES, TARGET_KEYWORDS } from "@/lib/config";
+import { LOCATION_SUGGESTIONS, TARGET_KEYWORDS } from "@/lib/config";
 import { claudeConfigured } from "@/lib/claude";
 import { facebookConfigured } from "@/lib/sources/facebook";
 import { availableSources, defaultSourceId } from "@/lib/sources";
@@ -22,7 +22,7 @@ export default async function DiscoverPage() {
 
   return (
     <>
-      <PageHeader title="Find Leads" subtitle="Search, analyse and qualify aircond businesses across Malaysia" />
+      <PageHeader title="Find Leads" subtitle="Search, analyse and qualify air conditioning businesses anywhere in the world" />
 
       <div className="mb-4 space-y-2">
         {!claudeConfigured() && (
@@ -60,11 +60,13 @@ export default async function DiscoverPage() {
             </div>
             <div>
               <label className="label">Location</label>
-              <select name="city" className="input">
-                {TARGET_CITIES.map((c) => (
-                  <option key={c}>{c}</option>
+              <input name="city" list="locations" required defaultValue="Kuala Lumpur" placeholder="Any city or country, e.g. Dubai" className="input" autoComplete="off" />
+              <datalist id="locations">
+                {LOCATION_SUGGESTIONS.map((c) => (
+                  <option key={c} value={c} />
                 ))}
-              </select>
+              </datalist>
+              <p className="mt-1 text-xs text-zinc-500">Type any city or country in the world. A city gives the best results.</p>
             </div>
             <div>
               <label className="label">Max results</label>
@@ -122,7 +124,7 @@ export default async function DiscoverPage() {
           <h2 className="mb-4 text-sm font-semibold">Add a lead manually</h2>
           <ActionForm action={createLeadAction} className="space-y-3">
             <input name="businessName" placeholder="Business name *" className="input" required />
-            <input name="phone" placeholder="Phone" className="input" />
+            <input name="phone" placeholder="Phone (outside Malaysia: start with +, e.g. +971…)" className="input" />
             <input name="website" placeholder="Website" className="input" />
             <input name="facebookUrl" placeholder="Facebook page URL" className="input" />
             <input name="city" placeholder="City" className="input" />

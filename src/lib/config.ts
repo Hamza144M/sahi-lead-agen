@@ -38,6 +38,8 @@ export function resultsPageUrl(): string | null {
 
 export const TARGET_KEYWORDS = [
   "aircond service",
+  "air conditioning service",
+  "AC repair",
   "air conditioner repair",
   "aircond installation",
   "aircond chemical cleaning",
@@ -45,6 +47,7 @@ export const TARGET_KEYWORDS = [
   "cooling service",
 ] as const;
 
+/** Malaysian presets (used by the nightly job). You can search any city or country by typing it in. */
 export const TARGET_CITIES = [
   "Kuala Lumpur",
   "Selangor",
@@ -55,6 +58,18 @@ export const TARGET_CITIES = [
   "Shah Alam",
   "Putrajaya",
   "Malaysia",
+] as const;
+
+/** Suggestions shown in the Location box. Any place name works. */
+export const LOCATION_SUGGESTIONS = [
+  ...TARGET_CITIES,
+  "Singapore", "Dubai", "Abu Dhabi", "Sharjah", "Riyadh", "Jeddah", "Doha", "Kuwait", "Muscat", "Manama",
+  "Karachi", "Lahore", "Islamabad", "Delhi", "Mumbai", "Bangalore", "Dhaka", "Colombo",
+  "Jakarta", "Bangkok", "Manila", "Ho Chi Minh City", "Hong Kong", "Sydney", "Melbourne", "Auckland",
+  "London", "Manchester", "Dublin", "Paris", "Madrid", "Barcelona", "Rome", "Berlin", "Amsterdam", "Istanbul",
+  "Cairo", "Lagos", "Nairobi", "Johannesburg",
+  "New York", "Los Angeles", "Houston", "Miami", "Phoenix", "Toronto", "Mexico City", "São Paulo",
+  "United Arab Emirates", "Saudi Arabia", "Pakistan", "United Kingdom", "United States", "Australia",
 ] as const;
 
 export const CLAUDE_MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-5";

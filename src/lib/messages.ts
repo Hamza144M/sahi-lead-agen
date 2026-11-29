@@ -52,21 +52,23 @@ async function saveDraft(lead: Lead, channel: Channel, docs: KnowledgeDoc[], dra
  * knowledge-base document. Uses only facts we have, so nothing is invented.
  */
 export function templateDraft(lead: Lead, channel: Channel, docs: KnowledgeDoc[]): Draft {
+  const malaysia = !lead.country || lead.country === "MY";
+  const trade = malaysia ? "aircond" : "air conditioning";
   const greeting = lead.ownerName ? `Hi ${lead.ownerName.split(" ")[0]}` : `Hi ${lead.businessName} team`;
 
   let seen: string;
   if (lead.facebookUrl && lead.fbPostsPerMonth != null && lead.fbPostsPerMonth < 4) {
     seen = `I came across ${lead.businessName}'s Facebook Page and noticed it hasn't been posting much lately.`;
   } else if (lead.facebookUrl) {
-    seen = `I came across ${lead.businessName}'s Facebook Page while looking at aircond services in ${lead.city ?? "your area"}.`;
+    seen = `I came across ${lead.businessName}'s Facebook Page while looking at ${trade} services in ${lead.city ?? "your area"}.`;
   } else {
-    seen = `I was looking at aircond services in ${lead.city ?? "your area"} and found ${lead.businessName}, but couldn't find an active Facebook Page for you.`;
+    seen = `I was looking at ${trade} services in ${lead.city ?? "your area"} and found ${lead.businessName}, but couldn't find an active Facebook Page for you.`;
   }
   if (lead.googleRating != null && lead.googleRating >= 4 && (lead.reviewCount ?? 0) >= 10) {
     seen += ` Your ${lead.googleRating}★ rating from ${lead.reviewCount} reviews shows customers trust you.`;
   }
 
-  const idea = `One quick idea: ${pitchIdea(lead)}`;
+  const idea = `One quick idea: ${pitchIdea(lead, malaysia)}`;
 
   const proof = docs[0];
   const experience = `I'm ${AGENCY.owner} from ${AGENCY.displayName}. ${TRACK_RECORD.line}`;
@@ -91,10 +93,12 @@ export function templateDraft(lead: Lead, channel: Channel, docs: KnowledgeDoc[]
 }
 
 /** A single, specific suggestion phrased for the business owner. */
-function pitchIdea(lead: Lead): string {
+function pitchIdea(lead: Lead, malaysia: boolean): string {
   const ws = (lead.websiteSignals ?? null) as { reachable?: boolean; hasMetaPixel?: boolean; hasWhatsAppLink?: boolean } | null;
   if (!lead.facebookUrl) {
-    return "a Facebook Page with local ads is one of the cheapest ways to get aircond servicing bookings in Malaysia, and you're not using it yet.";
+    return malaysia
+      ? "a Facebook Page with local ads is one of the cheapest ways to get aircond servicing bookings in Malaysia, and you're not using it yet."
+      : "a Facebook Page with local ads is one of the cheapest ways to get AC service bookings, and you're not using it yet.";
   }
   if (lead.fbPostsPerMonth == null || lead.fbPostsPerMonth < 4) {
     return "posting before-and-after cleaning videos and a monthly promo on your Page, then showing them to homeowners nearby, usually brings in steady WhatsApp bookings.";
@@ -105,7 +109,9 @@ function pitchIdea(lead: Lead): string {
   if (!lead.website || (ws?.reachable && !ws.hasWhatsAppLink)) {
     return "a simple page with your packages and a WhatsApp button would turn more of your Facebook visitors into bookings.";
   }
-  return "seasonal campaigns for chemical cleaning (hot season, Hari Raya, CNY) can fill your schedule in the busiest months.";
+  return malaysia
+    ? "seasonal campaigns for chemical cleaning (hot season, Hari Raya, CNY) can fill your schedule in the busiest months."
+    : "a pre-summer AC servicing campaign can fill your schedule before the busiest months.";
 }
 
 async function aiDraft(lead: Lead, channel: Channel, docs: KnowledgeDoc[]): Promise<Draft> {
@@ -119,6 +125,7 @@ async function aiDraft(lead: Lead, channel: Channel, docs: KnowledgeDoc[]): Prom
     businessName: lead.businessName,
     ownerName: lead.ownerName,
     city: lead.city,
+    country: lead.country,
     category: lead.category,
     googleRating: lead.googleRating,
     reviewCount: lead.reviewCount,
@@ -139,7 +146,7 @@ async function aiDraft(lead: Lead, channel: Channel, docs: KnowledgeDoc[]): Prom
   };
 
   const draft = await claudeJSON({
-    system: `You write cold outreach for ${AGENCY.name}, owned by ${AGENCY.owner}. The agency runs Facebook/Instagram ads and page management for aircond (air conditioning) service businesses in Malaysia.
+    system: `You write cold outreach for ${AGENCY.name}, owned by ${AGENCY.owner}. The agency runs Facebook/Instagram ads and page management for air conditioning (AC/aircond/HVAC) service businesses. It is based in Malaysia and works with clients worldwide. Write in English, and use the local word for the trade (e.g. "aircond" in Malaysia, "AC" elsewhere).
 
 Agency details:
 - Website: ${AGENCY.website}

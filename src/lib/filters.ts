@@ -17,7 +17,13 @@ export interface LeadFilters {
 export function buildLeadWhere(f: LeadFilters): Prisma.LeadWhereInput {
   const and: Prisma.LeadWhereInput[] = [];
   if (f.q) and.push({ OR: [{ businessName: { contains: f.q, mode: "insensitive" } }, { address: { contains: f.q, mode: "insensitive" } }, { phone: { contains: f.q } }] });
-  if (f.city) and.push({ OR: [{ city: { contains: f.city, mode: "insensitive" } }, { address: { contains: f.city, mode: "insensitive" } }] });
+  if (f.city) and.push({
+      OR: [
+        { city: { contains: f.city, mode: "insensitive" } },
+        { address: { contains: f.city, mode: "insensitive" } },
+        ...(f.city.length === 2 ? [{ country: { equals: f.city.toUpperCase() } }] : []),
+      ],
+    });
   if (f.minRating) and.push({ googleRating: { gte: Number(f.minRating) } });
   if (f.minScore) and.push({ leadScore: { gte: Number(f.minScore) } });
   if (f.website === "yes") and.push({ website: { not: null } });

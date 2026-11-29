@@ -13,8 +13,10 @@ import { normaliseFacebookUrl } from "./website";
  *    contractors without those words in their name. Public Overpass servers are often
  *    overloaded, so its failures are ignored whenever Nominatim found results.
  *
- * Limits: OSM has no ratings or review counts, and coverage of small Malaysian service
- * businesses is thinner than Google's.
+ * Works for any city, region or country: the place is looked up first, then searched with
+ * English words plus local ones for some countries (e.g. "تكييف" in the Gulf, "klima" in Germany).
+ * Limits: OSM has no ratings or review counts, and coverage of small service businesses is
+ * thinner than Google's.
  */
 const UA = "SahiLeadAgent/1.0 (lead research tool; +https://sahimarketing.netlify.app/)";
 const NOMINATIM_URL = process.env.NOMINATIM_URL || "https://nominatim.openstreetmap.org/search";
@@ -34,15 +36,27 @@ const BBOXES: Record<string, [number, number, number, number]> = {
   Putrajaya: [2.88, 101.65, 2.99, 101.73],
 };
 
-/** Words searched in business names. Every search uses the common ones; some keywords add their own. */
-const COMMON_TERMS = ["aircond", "aircon", "air cond", "air conditioning", "hvac", "penghawa dingin"];
+/** Words searched in business names. English ones everywhere, plus local words for some countries. */
+const COMMON_TERMS = ["air conditioning", "hvac", "aircon", "ac repair", "ac service"];
+const LOCAL_TERMS: Record<string, string[]> = {
+  my: ["aircond", "air cond", "penghawa dingin"],
+  sg: ["aircond"],
+  id: ["service ac"],
+  es: ["aire acondicionado", "climatización"], mx: ["aire acondicionado", "climas"], ar: ["aire acondicionado"], co: ["aire acondicionado"], cl: ["aire acondicionado"], pe: ["aire acondicionado"],
+  fr: ["climatisation"], be: ["climatisation", "airco"], ma: ["climatisation"], dz: ["climatisation"], tn: ["climatisation"],
+  de: ["klima"], at: ["klima"], ch: ["klima", "climatisation"], nl: ["airco"], it: ["climatizzazione", "condizionatori"],
+  pt: ["ar condicionado"], br: ["ar condicionado", "refrigeração"], tr: ["klima"], gr: ["κλιματισμός"], pl: ["klimatyzacja"], ru: ["кондиционер"],
+  ae: ["تكييف"], sa: ["تكييف"], qa: ["تكييف"], kw: ["تكييف"], om: ["تكييف"], bh: ["تكييف"], eg: ["تكييف"], jo: ["تكييف"],
+};
 const EXTRA_TERMS: Record<string, string[]> = {
   "cooling service": ["cooling"],
   "HVAC company": ["air conditioner"],
   "air conditioner repair": ["air conditioner"],
 };
+const MAX_TERMS = 8;
 
-const RELEVANT = /aircond|air[- ]?cond|aircon|hvac|penghawa|air conditioning|air conditioner|cooling|refrigerat|chiller/i;
+const RELEVANT =
+  /aircond|air[- ]?cond|aircon|hvac|penghawa|air conditioning|air conditioner|cooling|refrigerat|chiller|\ba\.?c\b|heating|clima|klima|airco|aire acondicionado|ar condicionado|condizionat|κλιματ|кондиционер|تكييف|تبريد/i;
 const SKIP_CLASSES = new Set(["highway", "place", "boundary", "landuse", "railway", "waterway", "natural", "building"]);
 const SKIP_TYPES = new Set(["cafe", "restaurant", "fast_food", "food_court", "bus_stop", "school", "place_of_worship"]);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -62,17 +76,46 @@ interface NominatimPlace {
   extratags?: Record<string, string> | null;
 }
 
-async function nominatimSearch(term: string, city: string): Promise<NominatimPlace[]> {
-  const bbox = BBOXES[city];
+/** Where to search: a box (city/region) and/or a country. */
+interface Place {
+  bbox?: [number, number, number, number]; // south, west, north, east
+  country?: string; // lowercase ISO code
+  label: string;
+}
+
+const placeCache = new Map<string, Place>();
+
+/** Work out where "Dubai", "Texas" or "Pakistan" is, using Nominatim (cached). Malaysian presets need no lookup. */
+async function resolvePlace(location: string): Promise<Place> {
+  if (BBOXES[location]) return { bbox: BBOXES[location], country: "my", label: location };
+  if (location === "Malaysia") return { country: "my", label: location };
+  const key = location.trim().toLowerCase();
+  const hit = placeCache.get(key);
+  if (hit) return hit;
+  const params = new URLSearchParams({ q: location, format: "jsonv2", addressdetails: "1", limit: "1", "accept-language": "en" });
+  const res = await fetchWithTimeout(`${NOMINATIM_URL}?${params}`, { headers: { "User-Agent": UA, Accept: "application/json", Referer: "https://sahimarketing.netlify.app/" } }, 15_000);
+  if (!res.ok) throw new Error(`Couldn't look up "${location}" (HTTP ${res.status}). Please try again.`);
+  const [r] = (await res.json()) as { boundingbox?: string[]; addresstype?: string; address?: { country_code?: string } }[];
+  if (!r) throw new Error(`Couldn't find a place called "${location}". Try a city or country name, e.g. "Dubai" or "Pakistan".`);
+  const country = r.address?.country_code?.toLowerCase();
+  const [s, n, w, e] = (r.boundingbox ?? []).map(Number);
+  const isCountry = r.addresstype === "country" || !(n > s && e > w);
+  const place: Place = { country, label: location, bbox: isCountry ? undefined : [s, w, n, e] };
+  placeCache.set(key, place);
+  return place;
+}
+
+async function nominatimSearch(term: string, place: Place): Promise<NominatimPlace[]> {
+  const bbox = place.bbox;
   const params = new URLSearchParams({
     q: term,
     format: "jsonv2",
     addressdetails: "1",
     extratags: "1",
     limit: "40",
-    countrycodes: "my",
     "accept-language": "en",
   });
+  if (place.country) params.set("countrycodes", place.country);
   if (bbox) {
     const [s, w, n, e] = bbox;
     params.set("viewbox", `${w},${n},${e},${s}`);
@@ -83,7 +126,7 @@ async function nominatimSearch(term: string, city: string): Promise<NominatimPla
   return (await res.json()) as NominatimPlace[];
 }
 
-function fromNominatim(p: NominatimPlace, city: string): DiscoveredBusiness | null {
+function fromNominatim(p: NominatimPlace, city: string, country?: string): DiscoveredBusiness | null {
   const t = p.extratags ?? {};
   const a = p.address ?? {};
   const name = p.name || p.display_name.split(",")[0];
@@ -101,6 +144,7 @@ function fromNominatim(p: NominatimPlace, city: string): DiscoveredBusiness | nu
     facebookUrl: fb ? normaliseFacebookUrl(fb.startsWith("http") ? fb : `https://www.facebook.com/${fb}`) : undefined,
     address: address || p.display_name,
     city: a.city || a.town || a.state || city,
+    country: (a.country_code || country)?.toUpperCase(),
     googleMapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}%20${p.lat},${p.lon}`,
     category: p.type && p.type !== "yes" ? p.type.replace(/_/g, " ") : "Air conditioning service",
   };
@@ -118,12 +162,12 @@ interface OsmElement {
 }
 
 /** Kept light: only tag lookups and name matches on shops/crafts/offices, never a scan of every name. */
-function overpassQuery(city: string) {
-  const bbox = BBOXES[city];
-  const scope = bbox ? `(${bbox.join(",")})` : "(area.my)";
+function overpassQuery(place: Place) {
+  const bbox = place.bbox;
+  const scope = bbox ? `(${bbox.join(",")})` : "(area.c)";
   const names = "aircond|air[- ]?cond|aircon|hvac|penghawa|air conditioning";
   return `[out:json][timeout:25];
-${bbox ? "" : 'area["ISO3166-1"="MY"][admin_level=2]->.my;'}
+${bbox ? "" : `area["ISO3166-1"="${(place.country ?? "my").toUpperCase()}"][admin_level=2]->.c;`}
 (
   nwr["craft"="hvac"]${scope};
   nwr["shop"~"^(hvac|air_conditioning|air_conditioner)$"]${scope};
@@ -134,7 +178,14 @@ ${bbox ? "" : 'area["ISO3166-1"="MY"][admin_level=2]->.my;'}
 out center tags 200;`;
 }
 
-async function overpassSearch(city: string): Promise<OsmElement[]> {
+/** Overpass only for small areas (cities) or Malaysia; whole big countries are too heavy for free servers. */
+function overpassWorthTrying(place: Place) {
+  if (!place.bbox) return place.country === "my";
+  const [s, w, n, e] = place.bbox;
+  return (n - s) * (e - w) <= 4;
+}
+
+async function overpassSearch(place: Place): Promise<OsmElement[]> {
   const errors: string[] = [];
   for (const server of OVERPASS_SERVERS) {
     try {
@@ -143,7 +194,7 @@ async function overpassSearch(city: string): Promise<OsmElement[]> {
         {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", Accept: "application/json", "User-Agent": UA },
-          body: new URLSearchParams({ data: overpassQuery(city) }).toString(),
+          body: new URLSearchParams({ data: overpassQuery(place) }).toString(),
         },
         30_000,
       );
@@ -159,7 +210,7 @@ async function overpassSearch(city: string): Promise<OsmElement[]> {
   throw new Error(errors.join("; "));
 }
 
-function fromOverpass(el: OsmElement, city: string): DiscoveredBusiness | null {
+function fromOverpass(el: OsmElement, city: string, country?: string): DiscoveredBusiness | null {
   const t = el.tags ?? {};
   if (!t.name || !(RELEVANT.test(t.name) || t.craft === "hvac" || /hvac|air_condition/.test(t.shop ?? ""))) return null;
   const lat = el.lat ?? el.center?.lat;
@@ -176,6 +227,7 @@ function fromOverpass(el: OsmElement, city: string): DiscoveredBusiness | null {
     facebookUrl: fb ? normaliseFacebookUrl(fb.startsWith("http") ? fb : `https://www.facebook.com/${fb}`) : undefined,
     address: address || undefined,
     city: t["addr:city"] || city,
+    country: country?.toUpperCase(),
     googleMapsUrl: lat != null && lon != null ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.name)}%20${lat},${lon}` : undefined,
     category: t.craft === "hvac" ? "HVAC contractor" : t.shop ? `Shop (${t.shop})` : t.office ? "Office" : "Air conditioning service",
   };
@@ -195,25 +247,30 @@ export const openStreetMapSource: DiscoverySource = {
       if (b && b.placeId && !found.has(b.placeId) && found.size < max) found.set(b.placeId, b);
     };
 
-    // Start Overpass in parallel (different service, so it doesn't break Nominatim's 1 req/s rule).
-    const overpass = overpassSearch(city).then(
-      (els) => ({ ok: true as const, els }),
-      (e: Error) => ({ ok: false as const, error: e.message }),
-    );
+    const place = await resolvePlace(city.trim());
+    if (!BBOXES[city] && city !== "Malaysia") await sleep(1100); // the lookup above used Nominatim
 
-    const terms = [...COMMON_TERMS, ...(EXTRA_TERMS[keyword] ?? [])];
+    // Start Overpass in parallel (different service, so it doesn't break Nominatim's 1 req/s rule).
+    const overpass = overpassWorthTrying(place)
+      ? overpassSearch(place).then(
+          (els) => ({ ok: true as const, els }),
+          (e: Error) => ({ ok: false as const, error: e.message }),
+        )
+      : Promise.resolve({ ok: false as const, error: "skipped for a large area" });
+
+    const terms = [...new Set([...(LOCAL_TERMS[place.country ?? ""] ?? []), ...COMMON_TERMS, ...(EXTRA_TERMS[keyword] ?? [])])].slice(0, MAX_TERMS);
     const nominatimErrors: string[] = [];
     for (let i = 0; i < terms.length; i++) {
       if (i > 0) await sleep(1100);
       try {
-        for (const p of await nominatimSearch(terms[i], city)) add(fromNominatim(p, city));
+        for (const p of await nominatimSearch(terms[i], place)) add(fromNominatim(p, city, place.country));
       } catch (e) {
         nominatimErrors.push(`${terms[i]}: ${e instanceof Error ? (e.name === "AbortError" ? "timed out" : e.message) : "failed"}`);
       }
     }
 
     const op = await overpass;
-    if (op.ok) for (const el of op.els) add(fromOverpass(el, city));
+    if (op.ok) for (const el of op.els) add(fromOverpass(el, city, place.country));
 
     if (!found.size && nominatimErrors.length === terms.length && !op.ok) {
       throw new Error(`OpenStreetMap search is unavailable right now. Please try again in a few minutes. (Nominatim: ${nominatimErrors[0]}; Overpass: ${op.error})`);

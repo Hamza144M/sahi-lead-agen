@@ -95,7 +95,7 @@ export function heuristicInsights(lead: Lead, s: ReturnType<typeof heuristicScor
   else if ((lead.fbPostsPerMonth ?? 0) < 4) opps.push("Facebook Page posts rarely: a weekly content plan (before/after cleaning videos, promos) would keep them visible.");
   if (ws?.reachable && !ws.hasMetaPixel) opps.push("No Meta Pixel on the website, so they can't retarget visitors or measure ad results.");
   if (!lead.website) opps.push("No website: a simple landing page with a WhatsApp button would capture more enquiries.");
-  else if (ws?.reachable && !ws.hasWhatsAppLink) opps.push("Website has no WhatsApp button: most Malaysian customers prefer to book by WhatsApp.");
+  else if (ws?.reachable && !ws.hasWhatsAppLink) opps.push("Website has no WhatsApp button: many customers prefer to book by WhatsApp.");
   if (ws?.reachable && !ws.mobileViewport) opps.push("Website is not mobile-friendly, which loses visitors coming from Facebook ads.");
   if (lead.googleRating != null && lead.googleRating >= 4.3 && (lead.reviewCount ?? 0) >= 30)
     opps.push(`Strong reputation (${lead.googleRating}★, ${lead.reviewCount} reviews) that isn't being used in ads yet.`);
@@ -139,7 +139,7 @@ export async function scoreLead(lead: Lead): Promise<Scores> {
 
   const ai = await claudeJSON({
     system:
-      "You are a lead-qualification analyst for a Malaysian digital marketing agency that sells Facebook/Instagram ads and page management to aircond (air conditioning) service businesses. Score strictly from the data given. Missing data means unknown, not bad: say so in the summary. A high lead score means: a real, reasonably healthy business that could afford an agency, with clear gaps in its marketing, and a way to contact it. Stay within ±20 of the baseline scores unless the data clearly justifies more.",
+      "You are a lead-qualification analyst for a digital marketing agency that sells Facebook/Instagram ads and page management to air conditioning (AC/aircond/HVAC) service businesses worldwide. Score strictly from the data given. Missing data means unknown, not bad: say so in the summary. A high lead score means: a real, reasonably healthy business that could afford an agency, with clear gaps in its marketing, and a way to contact it. Stay within ±20 of the baseline scores unless the data clearly justifies more.",
     prompt: `Score this business. Data (JSON):\n${JSON.stringify(facts, null, 2)}`,
     schema: AIScoreSchema,
     effort: "low",

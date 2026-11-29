@@ -11,6 +11,7 @@ export const EXPORT_COLUMNS: { key: keyof Lead; label: string }[] = [
   { key: "googleMapsUrl", label: "Google Maps" },
   { key: "address", label: "Address" },
   { key: "city", label: "City" },
+  { key: "country", label: "Country" },
   { key: "category", label: "Category" },
   { key: "googleRating", label: "Rating" },
   { key: "reviewCount", label: "Reviews" },

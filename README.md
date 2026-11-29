@@ -33,6 +33,10 @@ OpenStreetMap has fewer small Malaysian businesses than Google and no star ratin
 
 ---
 
+## Worldwide search
+
+Type any city, region or country in **Find Leads → Location** (e.g. Dubai, Lahore, Texas, United Kingdom). The free OpenStreetMap search looks the place up first, then searches English words (air conditioning, HVAC, aircon, AC repair…) plus local words for many countries (e.g. تكييف in the Gulf, klima in Germany, climatisation in France). Each lead stores its country, so WhatsApp links work for local numbers anywhere (numbers written with + or 00 always work). The nightly job still rotates through the Malaysian presets. Messages use "aircond" for Malaysia and "AC / air conditioning" elsewhere.
+
 ## Your track record in messages
 
 Every WhatsApp draft includes your real Meta ads results (`TRACK_RECORD` in `src/lib/config.ts`: RM66,000+ spent, 2,300+ WhatsApp chats, from RM5 per chat) and a link to the public **/results** page, which shows the Ads Manager screenshots in `public/results/`. WhatsApp links can't carry images, so the page is how prospects see the proof. To update it, change the numbers in `TRACK_RECORD` and replace the images. On Vercel the link uses your production address automatically; elsewhere set `APP_URL`.
