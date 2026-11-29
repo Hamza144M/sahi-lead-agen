@@ -24,7 +24,7 @@ Everything runs **free, with no credit card**, on the free tiers of GitHub, Supa
 
 | Part | Free mode (default) | Optional paid upgrade |
 | --- | --- | --- |
-| Finding leads | OpenStreetMap (Overpass API) | Google Places API (`GOOGLE_PLACES_API_KEY`): ratings, review counts, more businesses |
+| Finding leads | OpenStreetMap (Nominatim search, plus Overpass when available) | Google Places API (`GOOGLE_PLACES_API_KEY`): ratings, review counts, more businesses |
 | Scoring | Rule-based scores and opportunities | Claude (`ANTHROPIC_API_KEY`): AI analysis |
 | Messages | Personalised templates using lead data + your best case study | Claude-written messages |
 | Screenshots in knowledge base | Type the numbers in the text box | Read automatically by Claude |
@@ -110,7 +110,7 @@ Both require `CRON_SECRET`. The free Hobby plan allows these daily jobs; if a ru
 
 This platform uses official APIs, open data and public websites only.
 
-- **OpenStreetMap** (default): open data from the Overpass API, used under the [ODbL licence](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors). The agent sends one query per search, pauses between nightly searches, and identifies itself, per the [Overpass usage policy](https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances). The app tries several public Overpass servers in turn (some refuse requests from cloud hosts). If all are busy, wait a few minutes, or set `OVERPASS_URL` to put a preferred server first.
+- **OpenStreetMap** (default): open data used under the [ODbL licence](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors). Each search makes about 6 small name searches ("aircond", "aircon", "hvac", "penghawa dingin"…) on **Nominatim**, OpenStreetMap's own search service, spaced over 1 second apart and with an identifying User-Agent, per the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/). At the same time it sends one light query to a public **Overpass** server to catch businesses tagged as HVAC contractors. Overpass servers are often overloaded, so if they fail the Nominatim results are still saved; the search only errors when both services are down. `NOMINATIM_URL` and `OVERPASS_URL` can point at your own servers.
 
 - **Google Maps** (optional): data comes from the **Google Places API**, not by scraping Google Maps, which Google's terms prohibit. Each query returns at most 60 places, so the agent spreads searches across keywords and cities. Places data may be cached in line with Google's terms; re-run searches to refresh.
 - **Business websites**: the agent fetches at most 3 public pages per business (home + contact/about), identifies itself with a User-Agent, and only reads what is publicly published (emails, social links, owner name if stated).
