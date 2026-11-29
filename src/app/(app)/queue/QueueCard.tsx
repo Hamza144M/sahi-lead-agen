@@ -7,7 +7,6 @@ import { Check, Copy, Loader2, MessageCircle } from "lucide-react";
 import type { MessageStatus } from "@prisma/client";
 import { approveWhatsAppAction, markSentAction, reviewDraftAction } from "@/app/actions";
 import { ScoreBadge, StatusPill } from "@/components/ui";
-import { toWhatsAppNumber } from "@/lib/utils";
 
 export interface QueueItem {
   id: string;
@@ -16,6 +15,7 @@ export interface QueueItem {
   sentAt: string | null;
   citedTitles: string[];
   lead: { id: string; businessName: string; city: string | null; phone: string | null; whatsapp: string | null; leadScore: number | null };
+  number: string | null;
 }
 
 export function QueueCard({ item }: { item: QueueItem }) {
@@ -25,7 +25,7 @@ export function QueueCard({ item }: { item: QueueItem }) {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const number = toWhatsAppNumber(item.lead.whatsapp || item.lead.phone);
+  const number = item.number;
   const link = number ? `https://wa.me/${number}?text=${encodeURIComponent(body)}` : null;
   const open = item.status === "DRAFT" || item.status === "APPROVED";
 

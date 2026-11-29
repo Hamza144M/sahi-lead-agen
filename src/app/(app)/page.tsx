@@ -49,7 +49,7 @@ export default async function Dashboard() {
 
   return (
     <>
-      <PageHeader title="Dashboard" subtitle="Your aircond lead pipeline at a glance" />
+      <PageHeader title="Dashboard" subtitle="Your air conditioning lead pipeline at a glance" />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Total Leads" value={s.total} />
         <Stat label="Qualified Leads" value={s.qualified} sub={`${pct(s.qualified, s.total)} of total · score ≥ ${QUALIFIED_THRESHOLD}`} />

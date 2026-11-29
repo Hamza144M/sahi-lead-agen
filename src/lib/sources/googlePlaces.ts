@@ -1,3 +1,4 @@
+import { TARGET_CITIES } from "../config";
 import type { DiscoveredBusiness, DiscoverySource } from "./types";
 import { fetchWithTimeout } from "../utils";
 
@@ -73,8 +74,8 @@ export const googlePlacesSource: DiscoverySource = {
             "X-Goog-FieldMask": FIELD_MASK,
           },
           body: JSON.stringify({
-            textQuery: `${keyword} in ${city}, Malaysia`,
-            regionCode: "MY",
+            // Malaysian presets get ", Malaysia"; anything else (any city or country) is searched as typed.
+            textQuery: (TARGET_CITIES as readonly string[]).includes(city) && city !== "Malaysia" ? `${keyword} in ${city}, Malaysia` : `${keyword} in ${city}`,
             languageCode: "en",
             pageSize: 20,
             ...(pageToken ? { pageToken } : {}),

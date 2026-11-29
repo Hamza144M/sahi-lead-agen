@@ -29,7 +29,7 @@ export async function discoverAction(_: ActionResult | null, fd: FormData): Prom
     await requireUser();
     const keyword = str(fd.get("keyword"));
     const city = str(fd.get("city"));
-    if (!keyword || !city) return { ok: false, message: "Pick a keyword and a city" };
+    if (!keyword || !city) return { ok: false, message: "Pick a business type and type a location" };
     const source = str(fd.get("source")) ?? undefined;
     const run = await runDiscovery(keyword, city, source, Number(fd.get("max") ?? 60));
     revalidatePath("/", "layout");
@@ -192,7 +192,7 @@ export async function prepareWhatsAppAction(leadId: string): Promise<WhatsAppDra
   try {
     const user = await requireUser();
     const lead = await prisma.lead.findUniqueOrThrow({ where: { id: leadId } });
-    const number = toWhatsAppNumber(lead.whatsapp || lead.phone);
+    const number = toWhatsAppNumber(lead.whatsapp || lead.phone, lead.country);
     const existing = await prisma.outreachMessage.findFirst({
       where: { leadId, channel: "WHATSAPP", status: { in: ["DRAFT", "APPROVED"] } },
       orderBy: { createdAt: "desc" },

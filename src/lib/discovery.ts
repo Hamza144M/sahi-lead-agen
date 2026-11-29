@@ -23,6 +23,7 @@ export async function runDiscovery(keyword: string, city: string, sourceId = def
         website: b.website,
         address: b.address,
         city: b.city,
+        country: b.country,
         googleRating: b.googleRating,
         reviewCount: b.reviewCount,
         googleMapsUrl: b.googleMapsUrl,

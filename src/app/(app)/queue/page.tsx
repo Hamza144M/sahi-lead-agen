@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { MessageStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatDate, toWhatsAppNumber } from "@/lib/utils";
 import { EmptyState, Notice, PageHeader } from "@/components/ui";
 import { QueueCard, type QueueItem } from "./QueueCard";
 
@@ -80,6 +80,7 @@ async function Messages({ statuses }: { statuses: MessageStatus[] }) {
       whatsapp: m.lead.whatsapp,
       leadScore: m.lead.leadScore,
     },
+    number: toWhatsAppNumber(m.lead.whatsapp || m.lead.phone, m.lead.country),
   }));
   return (
     <div className="space-y-3">

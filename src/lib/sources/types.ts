@@ -9,6 +9,8 @@ export interface DiscoveredBusiness {
   facebookUrl?: string;
   address?: string;
   city?: string;
+  /** ISO 3166-1 alpha-2 country code, e.g. "MY". Used to read local phone numbers. */
+  country?: string;
   googleRating?: number;
   reviewCount?: number;
   googleMapsUrl?: string;

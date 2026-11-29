@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Download, ExternalLink, Globe, ThumbsUp as Facebook } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { buildLeadOrder, buildLeadWhere, LEAD_STATUSES, type LeadFilters } from "@/lib/filters";
-import { TARGET_CITIES } from "@/lib/config";
 import { formatDate } from "@/lib/utils";
 import { EmptyState, PageHeader, ScoreBadge, StatusPill } from "@/components/ui";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
@@ -14,9 +13,10 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page ?? 1));
   const where = buildLeadWhere(sp);
-  const [leads, count] = await Promise.all([
+  const [leads, count, cities] = await Promise.all([
     prisma.lead.findMany({ where, orderBy: buildLeadOrder(sp.sort), skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
     prisma.lead.count({ where }),
+    prisma.lead.findMany({ where: { city: { not: null } }, distinct: ["city"], select: { city: true }, orderBy: { city: "asc" }, take: 300 }),
   ]);
   const qs = (extra: Record<string, string>) =>
     new URLSearchParams({ ...(Object.fromEntries(Object.entries(sp).filter(([, v]) => v)) as Record<string, string>), ...extra }).toString();
@@ -34,12 +34,12 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
 
       <form className="card mb-4 grid grid-cols-2 gap-3 p-4 md:grid-cols-4 xl:grid-cols-8">
         <input name="q" defaultValue={sp.q} placeholder="Search name, phone…" className="input col-span-2" />
-        <select name="city" defaultValue={sp.city ?? ""} className="input">
-          <option value="">All cities</option>
-          {TARGET_CITIES.filter((c) => c !== "Malaysia").map((c) => (
-            <option key={c}>{c}</option>
+        <input name="city" list="lead-cities" defaultValue={sp.city ?? ""} placeholder="Any city / country" className="input" autoComplete="off" />
+        <datalist id="lead-cities">
+          {cities.map((c) => (
+            <option key={c.city} value={c.city ?? ""} />
           ))}
-        </select>
+        </datalist>
         <select name="minRating" defaultValue={sp.minRating ?? ""} className="input">
           <option value="">Any rating</option>
           <option value="4.5">4.5+ ★</option>
