@@ -33,6 +33,10 @@ OpenStreetMap has fewer small Malaysian businesses than Google and no star ratin
 
 ---
 
+## Your track record in messages
+
+Every WhatsApp draft includes your real Meta ads results (`TRACK_RECORD` in `src/lib/config.ts`: RM66,000+ spent, 2,300+ WhatsApp chats, from RM5 per chat) and a link to the public **/results** page, which shows the Ads Manager screenshots in `public/results/`. WhatsApp links can't carry images, so the page is how prospects see the proof. To update it, change the numbers in `TRACK_RECORD` and replace the images. On Vercel the link uses your production address automatically; elsewhere set `APP_URL`.
+
 ## 1. Setup (free, about 30 minutes, no card)
 
 You need free accounts on **GitHub**, **Supabase**, **Vercel** and **Google** (for login only).

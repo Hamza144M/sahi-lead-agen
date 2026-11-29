@@ -17,6 +17,25 @@ export const AGENCY = {
   ],
 } as const;
 
+/**
+ * Real Meta ads track record in the Malaysian aircond niche (from the owner's Ads Manager
+ * screenshots, Nov 2026: RM30,469 + RM36,242 spent; 858 + 925 + 332 + 284 = 2,399 WhatsApp
+ * chats started; best cost RM5.01 per chat). Rounded DOWN so every claim stays true.
+ * Update these when the numbers grow. The screenshots are shown publicly at /results.
+ */
+export const TRACK_RECORD = {
+  adSpend: "RM66,000+",
+  chats: "2,300+",
+  bestCostPerChat: "RM5",
+  line: "I've managed RM66,000+ in Facebook & Instagram ads for aircond businesses in Malaysia, bringing in 2,300+ customer WhatsApp chats (from about RM5 per chat).",
+};
+
+/** Public link to the results page (Vercel sets VERCEL_PROJECT_PRODUCTION_URL automatically). */
+export function resultsPageUrl(): string | null {
+  const base = process.env.APP_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
+  return base ? `${base.replace(/\/$/, "")}/results` : null;
+}
+
 export const TARGET_KEYWORDS = [
   "aircond service",
   "air conditioner repair",

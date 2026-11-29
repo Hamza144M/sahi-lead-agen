@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Channel, KnowledgeDoc, Lead } from "@prisma/client";
-import { AGENCY } from "./config";
+import { AGENCY, TRACK_RECORD, resultsPageUrl } from "./config";
 import { claudeConfigured, claudeJSON } from "./claude";
 import { retrieveForLead } from "./knowledge";
 import { prisma } from "./prisma";
@@ -12,7 +12,7 @@ const DraftSchema = z.object({
 });
 
 const CHANNEL_RULES: Record<Channel, string> = {
-  WHATSAPP: "WhatsApp message: 80-140 words, short paragraphs, friendly and direct, max 2 emojis, no markdown.",
+  WHATSAPP: "WhatsApp message: 90-150 words, short paragraphs, friendly and direct, max 2 emojis, no markdown.",
   MESSENGER: "Facebook Messenger message: 60-120 words, conversational, no markdown.",
   EMAIL: "Email: 120-200 words with a clear subject line, plain text, sign-off with full contact details.",
 };
@@ -69,8 +69,11 @@ export function templateDraft(lead: Lead, channel: Channel, docs: KnowledgeDoc[]
   const idea = `One quick idea: ${pitchIdea(lead)}`;
 
   const proof = docs[0];
-  const experience = `I'm ${AGENCY.owner} from ${AGENCY.displayName}. I help service businesses in Malaysia get more enquiries through Facebook ads and WhatsApp.`;
-  const proofLine = proof ? `A recent result: ${proof.title.replace(/\.$/, "")}.` : "";
+  const experience = `I'm ${AGENCY.owner} from ${AGENCY.displayName}. ${TRACK_RECORD.line}`;
+  const results = resultsPageUrl();
+  const proofLine = [proof ? `A recent result: ${proof.title.replace(/\.$/, "")}.` : "", results ? `Screenshots from Ads Manager: ${results}` : ""]
+    .filter(Boolean)
+    .join("\n");
   const offer = `I'd like to give you a free marketing audit of your Facebook Page and online presence, with no obligation.`;
   const cta =
     channel === "WHATSAPP" ? "Can I send it to you here on WhatsApp?" : channel === "MESSENGER" ? "Can I send it to you here?" : "Would you like me to send it over? A quick reply is all I need.";
@@ -79,7 +82,7 @@ export function templateDraft(lead: Lead, channel: Channel, docs: KnowledgeDoc[]
       ? `Best regards,\n${AGENCY.owner}\n${AGENCY.displayName}\n${AGENCY.website}\nWhatsApp: ${AGENCY.whatsapp}`
       : `${AGENCY.owner}\n${AGENCY.displayName}`;
 
-  const body = [`${greeting},`, seen, idea, [experience, proofLine].filter(Boolean).join(" "), offer, cta, signoff].join("\n\n");
+  const body = [`${greeting},`, seen, idea, [experience, proofLine].filter(Boolean).join("\n"), offer, cta, signoff].join("\n\n");
   return {
     subject: channel === "EMAIL" ? `Free marketing audit for ${lead.businessName}` : "",
     body,
@@ -143,12 +146,13 @@ Agency details:
 - WhatsApp: ${AGENCY.whatsapp}
 - Services: ${AGENCY.services.join("; ")}
 - Offer: ${AGENCY.offer}
+- Verified track record (you may quote these exact figures): ${TRACK_RECORD.line}${resultsPageUrl() ? `\n- Public page with Ads Manager screenshots: ${resultsPageUrl()} (include this link once)` : ""}
 
 Every message must, in English:
 1. Greet the owner by name if known, otherwise the business by name.
 2. Show you actually looked: mention their Facebook Page (or that you could not find an active one) and one specific observation from the data.
 3. Name ONE concrete marketing opportunity for their business.
-4. Mention ${AGENCY.owner}'s experience and cite ONE relevant case study or result from the knowledge base, using only numbers that appear there.
+4. Mention ${AGENCY.owner}'s track record (the figures above) and, if helpful, ONE relevant case study from the knowledge base, using only numbers that appear there or above.
 5. Offer the free audit.
 6. End with a clear, low-pressure call to action (e.g. "Can I send you the audit on WhatsApp?").
 
