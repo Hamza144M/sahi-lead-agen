@@ -1,21 +1,23 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth, signIn } from "@/auth";
 import { AGENCY } from "@/lib/config";
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; email?: string }> }) {
   if ((await auth())?.user) redirect("/");
-  const { error } = await searchParams;
+  const { error, email } = await searchParams;
+  const host = (await headers()).get("host") ?? "";
+  const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const onPreview = Boolean(prod && host && host !== prod && host.endsWith(".vercel.app"));
+  // Google only accepts sign-ins from the real address, so send test copies there.
+  if (onPreview) redirect(`https://${prod}/login${error ? `?error=${encodeURIComponent(error)}` : ""}`);
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="card w-full max-w-sm p-8 text-center">
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-600 text-xl font-bold text-white">S</div>
         <h1 className="text-lg font-semibold">{AGENCY.name}</h1>
         <p className="mt-1 text-sm text-zinc-500">AI Lead Agent</p>
-        {error && (
-          <p className="mt-4 rounded-lg bg-red-50 p-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-            {error === "AccessDenied" ? "This Google account is not allowed. Add it to ALLOWED_EMAILS." : "Sign-in failed. Try again."}
-          </p>
-        )}
+        {error && <SignInError error={error} email={email} />}
         <form
           className="mt-6"
           action={async () => {
@@ -35,5 +37,44 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </form>
       </div>
     </main>
+  );
+}
+
+/** Plain-language help for each sign-in problem. */
+function SignInError({ error, email }: { error: string; email?: string }) {
+  let title = "Sign-in didn't work.";
+  let steps: React.ReactNode[] = ["Close this tab, open the app in a new private (incognito) window and try again."];
+  if (error === "AccessDenied") {
+    title = email && email !== "unknown" ? `${email} is not on the allowed list.` : "This Google account is not on the allowed list.";
+    steps = [
+      <>Open Vercel → your project → <b>Settings</b> → <b>Environment Variables</b>.</>,
+      <>Edit <b>ALLOWED_EMAILS</b> so it contains {email && email !== "unknown" ? <b>{email}</b> : "your Gmail address"}. For several people, separate them with commas.</>,
+      <>Go to <b>Deployments</b>, click <b>⋯</b> on the newest one, then <b>Redeploy</b>.</>,
+      "Wait 2 minutes, then sign in again in a new private (incognito) window.",
+    ];
+  } else if (error === "Configuration" || error === "MissingSecret") {
+    title = "The app's sign-in settings are incomplete.";
+    steps = [
+      <>In Vercel → <b>Settings</b> → <b>Environment Variables</b>, check that <b>AUTH_SECRET</b>, <b>AUTH_GOOGLE_ID</b> and <b>AUTH_GOOGLE_SECRET</b> are all set.</>,
+      <>Then <b>Redeploy</b> the newest deployment and try again.</>,
+    ];
+  } else if (error === "OAuthCallbackError" || error === "OAuthSignin" || error === "CallbackRouteError") {
+    title = "Google didn't accept the sign-in.";
+    steps = [
+      "Make sure you're on the main app address, not a link with \"git-\" in it.",
+      <>In Google Cloud → <b>Credentials</b> → your OAuth client, check that the redirect URI is <b>https://YOUR-APP.vercel.app/api/auth/callback/google</b>.</>,
+      "Then try again in a new private (incognito) window.",
+    ];
+  }
+  return (
+    <div className="mt-4 rounded-lg bg-red-50 p-3 text-left text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
+      <p className="font-semibold">{title}</p>
+      <ol className="mt-2 list-decimal space-y-1 pl-5">
+        {steps.map((s, i) => (
+          <li key={i}>{s}</li>
+        ))}
+      </ol>
+      <p className="mt-2 text-xs opacity-70">Error code: {error}</p>
+    </div>
   );
 }
