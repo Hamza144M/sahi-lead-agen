@@ -11,8 +11,53 @@ import { normaliseFacebookUrl } from "./website";
  * service businesses is thinner than Google's. Each lead's website is still read
  * during enrichment to fill in email and Facebook.
  */
-const OVERPASS_URL = process.env.OVERPASS_URL || "https://overpass-api.de/api/interpreter";
-const UA = "SahiLeadAgent/1.0 (+https://sahimarketing.netlify.app/)";
+/**
+ * Public Overpass servers, tried in order. Some reject requests from cloud hosts
+ * (e.g. HTTP 406 from Vercel), so we fall back to the next one.
+ * Set OVERPASS_URL to put your preferred server first.
+ */
+const OVERPASS_SERVERS = [
+  process.env.OVERPASS_URL,
+  "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+  "https://overpass-api.de/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+].filter((u, i, a): u is string => Boolean(u) && a.indexOf(u) === i);
+const UA = "SahiLeadAgent/1.0 (lead research tool; +https://sahimarketing.netlify.app/)";
+
+async function queryOverpass(query: string): Promise<{ elements: OsmElement[] }> {
+  const errors: string[] = [];
+  for (const server of OVERPASS_SERVERS) {
+    try {
+      const res = await fetchWithTimeout(
+        server,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+            Accept: "application/json",
+            "User-Agent": UA,
+          },
+          body: new URLSearchParams({ data: query }).toString(),
+        },
+        60_000,
+      );
+      const text = await res.text();
+      if (!res.ok) {
+        errors.push(`${new URL(server).hostname}: HTTP ${res.status}`);
+        continue;
+      }
+      try {
+        return JSON.parse(text) as { elements: OsmElement[] };
+      } catch {
+        errors.push(`${new URL(server).hostname}: unexpected reply`);
+      }
+    } catch (e) {
+      errors.push(`${new URL(server).hostname}: ${e instanceof Error && e.name === "AbortError" ? "timed out" : "unreachable"}`);
+    }
+  }
+  throw new Error(`OpenStreetMap servers are busy right now, please try again in a few minutes. (${errors.join("; ")})`);
+}
 
 /** Bounding boxes: south, west, north, east. */
 const BBOXES: Record<string, [number, number, number, number]> = {
@@ -50,7 +95,7 @@ function buildQuery(keyword: string, city: string) {
   const bbox = BBOXES[city];
   const scope = bbox ? `(${bbox.join(",")})` : "(area.my)";
   const pattern = NAME_PATTERNS[keyword] ?? BASE_PATTERN;
-  return `[out:json][timeout:90];
+  return `[out:json][timeout:50];
 ${bbox ? "" : 'area["ISO3166-1"="MY"][admin_level=2]->.my;'}
 (
   nwr["craft"="hvac"]${scope};
@@ -74,18 +119,7 @@ export const openStreetMapSource: DiscoverySource = {
   isConfigured: () => true,
 
   async search(keyword, city, opts = {}) {
-    const res = await fetchWithTimeout(
-      OVERPASS_URL,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": UA },
-        body: new URLSearchParams({ data: buildQuery(keyword, city) }).toString(),
-      },
-      100_000,
-    );
-    if (res.status === 429 || res.status === 504) throw new Error("OpenStreetMap is busy right now. Try again in a minute.");
-    if (!res.ok) throw new Error(`Overpass API ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    const data = (await res.json()) as { elements: OsmElement[] };
+    const data = await queryOverpass(buildQuery(keyword, city));
 
     const out: DiscoveredBusiness[] = [];
     for (const el of data.elements ?? []) {
