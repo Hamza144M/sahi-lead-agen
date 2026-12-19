@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { allowedEmails } from "@/auth.config";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -21,7 +22,7 @@ export async function GET() {
     AUTH_SECRET: has("AUTH_SECRET") ? "set" : "MISSING",
     AUTH_GOOGLE_ID: has("AUTH_GOOGLE_ID") ? "set" : "MISSING",
     AUTH_GOOGLE_SECRET: has("AUTH_GOOGLE_SECRET") ? "set" : "MISSING",
-    ALLOWED_EMAILS: has("ALLOWED_EMAILS") ? "set" : "empty (anyone can sign in)",
+    ALLOWED_EMAILS: allowedEmails().length ? `${allowedEmails().length} address(es)` : "empty (anyone can sign in)",
     CRON_SECRET: has("CRON_SECRET") ? "set" : "MISSING (nightly jobs won't run)",
     ANTHROPIC_API_KEY: has("ANTHROPIC_API_KEY") ? "set (AI mode)" : "not set (free mode)",
     GOOGLE_PLACES_API_KEY: has("GOOGLE_PLACES_API_KEY") ? "set" : "not set (using OpenStreetMap)",
